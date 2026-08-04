@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html><head>
+<html lang="en"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(0.7);cursor:po
 button{font-family:'Outfit',sans-serif;cursor:pointer}
 textarea{font-family:monospace}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
 ::-webkit-scrollbar{display:none}
 </style>
 </head>
@@ -27,9 +27,10 @@ textarea{font-family:monospace}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
 <script type="text/babel">
+
 const { useState, useEffect, useRef } = React;
 
-// ─── IndexedDB Storage ──────────────────────────────────────────────
+// IndexedDB
 const DB_NAME = "IronLogDB";
 const DB_STORE = "appdata";
 const openDB = () => new Promise((resolve, reject) => {
@@ -52,519 +53,746 @@ const dbGet = async (key) => {
   return new Promise((res, rej) => {
     const tx = db.transaction(DB_STORE, "readonly");
     const req = tx.objectStore(DB_STORE).get(key);
-    req.onsuccess = () => res(req.result ?? null);
+    req.onsuccess = () => res(req.result !== undefined ? req.result : null);
     req.onerror = (e) => rej(e.target.error);
   });
 };
 
-// ─── Periodization ──────────────────────────────────────────────────
+// Periodization
 const PHASES = [
-  { name: "Foundation", weeks: [1,2,3], color: "#5ec98e", desc: "Rebuild patterns · High reps · Moderate load", icon: "▣" },
-  { name: "Build", weeks: [4,5,6], color: "#d4a04a", desc: "Add volume · Tighten reps · Push intensity", icon: "▲" },
-  { name: "Strength", weeks: [7,8,9], color: "#e86060", desc: "Heavy loads · Low reps · Peak output", icon: "◆" },
-  { name: "Deload", weeks: [10], color: "#70b8e0", desc: "Cut volume 40% · Recover · Reset", icon: "○" },
+  { name: "Foundation", weeks: [1,2,3], color: "#5ec98e", desc: "Higher reps - groove patterns", icon: "A" },
+  { name: "Build", weeks: [4,5,6], color: "#d4a04a", desc: "Base loads - push intensity", icon: "B" },
+  { name: "Strength", weeks: [7,8,9], color: "#e86060", desc: "Heavy - low reps - peak", icon: "C" },
+  { name: "Deload", weeks: [10], color: "#70b8e0", desc: "Cut a set - recover", icon: "D" },
 ];
 const getPhase = (wn) => { const cw = ((wn-1)%10)+1; return PHASES.find(p=>p.weeks.includes(cw))||PHASES[0]; };
 const getCycleWeek = (wn) => ((wn-1)%10)+1;
-const phaseRx = (s, r, cat, ph) => {
-  if(cat==="warmup"||cat==="mobility"||cat==="divider") return {sets:s,reps:r};
-  const p=ph.name;
-  if(cat==="core"){ return p==="Deload"?{sets:Math.max(1,s-1),reps:r}:(p==="Build"||p==="Strength")?{sets:s+1,reps:r}:{sets:s,reps:r}; }
-  if(p==="Foundation") return {sets:s,reps:r};
-  if(p==="Build") return {sets:s+1,reps:r};
-  if(p==="Strength") return {sets:s,reps:dropR(r,2)};
-  if(p==="Deload") return {sets:Math.max(2,s-1),reps:r};
-  return {sets:s,reps:r};
-};
 const bumpR = (r, n) => {
-  if (typeof r !== "string" || /sec|yd|each way/.test(r)) return r;
+  if (typeof r !== "string" || /sec|yd|breath|each way|done/.test(r)) return r;
   const m = r.match(/^(\d+)-(\d+)/);
-  if (m) return (+m[1]+n) + "-" + (+m[2]+n);
+  if (m) return (+m[1]+n) + "-" + (+m[2]+n) + r.slice(m[0].length);
   const m2 = r.match(/^(\d+)/);
   if (m2) return r.replace(m2[1], String(+m2[1]+n));
   return r;
 };
 const dropR = (r, n) => {
-  if (typeof r !== "string" || /sec|yd|each way/.test(r)) return r;
+  if (typeof r !== "string" || /sec|yd|breath|each way|done/.test(r)) return r;
   const m = r.match(/^(\d+)-(\d+)/);
-  if (m) return Math.max(3,+m[1]-n) + "-" + Math.max(5,+m[2]-n);
+  if (m) return Math.max(3,+m[1]-n) + "-" + Math.max(4,+m[2]-n) + r.slice(m[0].length);
   const m2 = r.match(/^(\d+)/);
   if (m2) return r.replace(m2[1], String(Math.max(3,+m2[1]-n)));
   return r;
 };
+const phaseRx = (s, r, cat, ph) => {
+  if (cat !== "main" && cat !== "core" && cat !== "custom") return { sets: s, reps: r };
+  const p = ph.name;
+  if (cat === "core") return p === "Deload" ? { sets: Math.max(1, s-1), reps: r } : { sets: s, reps: r };
+  if (p === "Foundation") return { sets: s, reps: bumpR(r, 2) };
+  if (p === "Strength") return { sets: s, reps: dropR(r, 2) };
+  if (p === "Deload") return { sets: Math.max(2, s-1), reps: r };
+  return { sets: s, reps: r };
+};
+const topOfRange = (repStr) => {
+  if (typeof repStr !== "string" || /sec|yd|breath/.test(repStr)) return 0;
+  const m = repStr.match(/(\d+)\s*-\s*(\d+)/);
+  if (m) return +m[2];
+  const m2 = repStr.match(/^(\d+)/);
+  return m2 ? +m2[1] : 0;
+};
 
-// ─── Daily Hip / APT + Core Routine ─────────────────────────────────
-const DAILY_ROUTINE = [
-  {n:"90/90 Diaphragmatic Breathing",r:"5 breaths ×3",f:"Hooklying, feet up, low back flat. Inhale into ribs, exhale FULLY and feel abs + pelvic floor draw in. Do this first — resets APT, rib flare & pelvic floor.",c:"core"},
-  {n:"Posterior Pelvic Tilt Hold",r:"10 ×3 (3-sec)",f:"On back, tilt pelvis to flatten low back into floor, hold. Grooves neutral against your anterior tilt.",c:"core"},
-  {n:"Dead Bug",r:"8 each ×3",f:"Back flat, extend opposite arm/leg slow. Exhale on extension. Deep-core anti-extension.",c:"core"},
-  {n:"Glute Bridge",r:"15 ×3 (2-sec squeeze)",f:"Drive through heels, squeeze glutes hard at top. Wakes up under-active glutes that let the pelvis tip forward.",c:"core"},
-  {n:"Half-Kneeling Hip Flexor Stretch",r:"45 sec each ×2",f:"Tuck pelvis under (PPT) BEFORE leaning in, squeeze rear glute. Releases the hip flexors pulling you into tilt.",c:"mob"},
-  {n:"Standing Anti-Rotation Press (Pallof)",r:"20 sec each ×2",f:"Band/cable at chest, press out and resist rotation. Rotational control for the deep core.",c:"core"},
-  {n:"Side Plank",r:"20-30 sec each",f:"Straight line, hips stacked. QL + obliques + lateral stability.",c:"core"},
+const RPE_OPTIONS = [
+  { label: "Easy", color: "#5ec98e", short: "E" },
+  { label: "Mod", color: "#d4a04a", short: "M" },
+  { label: "Hard", color: "#e8a060", short: "H" },
+  { label: "Grind", color: "#e86060", short: "G" },
 ];
 
-// ─── Brian's Workout ────────────────────────────────────────────────
+// AM Routine — daily 20 min, separate from gym sessions
+const AM_ROUTINE = [
+  { name: "90/90 Breathing (Left Rib Focus)", sets: 2, reps: "5 breaths", form: "On back, feet on wall, knees/hips 90. FULL exhale until left ribs drop, pause 3 sec, inhale into back and sides. The rib flare fix - daily frequency is what corrects it.", cat: "warmup" },
+  { name: "Dead Bug", sets: 2, reps: "10 each side", form: "Back FLAT, ribs down, tailbone tucked. Slow opposite arm/leg. Anti-extension for APT. Also your best friend during back flare-ups.", cat: "warmup" },
+  { name: "Glute Bridge", sets: 2, reps: "15", form: "Posterior pelvic tilt FIRST, then drive up. Squeeze 2 sec at top. Add band above knees if you have one.", cat: "warmup" },
+  { name: "Clamshells", sets: 2, reps: "20 each", form: "Side-lying, knees at 90, feet together. Rotate top knee up, squeeze glute med. Higher reps if no band. Primary IT band prevention.", cat: "warmup" },
+  { name: "Single-Leg Glute Bridge", sets: 2, reps: "12 each", form: "One foot down, other leg extended. Full extension through the heel. Fixes the side-to-side imbalance that loads the IT band.", cat: "warmup" },
+  { name: "Bird Dog", sets: 2, reps: "8 each side", form: "Opposite arm/leg, hold 2 sec, hips square. McGill big-3 - disc-safe spinal stability.", cat: "warmup" },
+  { name: "Couch Stretch", sets: 1, reps: "45 sec each", form: "Rear knee against wall or couch. SQUEEZE the glute the whole time. Direct APT correction.", cat: "mobility" },
+  { name: "Figure-4 Stretch", sets: 1, reps: "45 sec each", form: "On back, ankle over opposite knee, pull thigh toward chest. Glute + lateral chain for the IT band.", cat: "mobility" },
+  { name: "Cross-Leg ITB Wall Stretch", sets: 1, reps: "30 sec each", form: "Cross sore leg behind the other, lean hip into wall, shift weight away. Best no-equipment IT band stretch.", cat: "mobility" },
+  { name: "Open Book Stretch", sets: 1, reps: "8 each side", form: "Side-lying, knees stacked. Open top arm, follow with your eyes. T-spine rotation + rib position.", cat: "mobility" },
+];
+
+// Compact 5-min warm-ups (rehab lives in the AM tab)
+const WU_LOWER = [
+  { name: "— WARM-UP (5 MIN) —", sets: 0, reps: "", form: "", cat: "divider" },
+  { name: "Glute Bridge (Warm-Up)", sets: 2, reps: "12", form: "Posterior tilt first, drive up, squeeze 2 sec. Wakes the glutes before they take load.", cat: "warmup" },
+  { name: "Bodyweight Squat", sets: 2, reps: "10", form: "Slow tempo, full depth you own, knees tracking over toes. Grooves the pattern and warms the knees.", cat: "warmup" },
+  { name: "Leg Swings", sets: 1, reps: "10 each way", form: "Front-back and lateral, hold the wall. Dynamic hip prep.", cat: "warmup" },
+  { name: "Ramp-Up Sets (First Lift)", sets: 2, reps: "8-10 light", form: "Two light ascending sets on your first lift before touching working weight. Non-negotiable before heavy.", cat: "warmup" },
+];
+const WU_UPPER = [
+  { name: "— WARM-UP (5 MIN) —", sets: 0, reps: "", form: "", cat: "divider" },
+  { name: "Band Pull-Aparts", sets: 2, reps: "15", form: "Squeeze the scaps, control the return. Primes rear delts and upper back for pressing and pulling.", cat: "warmup" },
+  { name: "Scap Push-Up", sets: 2, reps: "10", form: "Plank position, arms locked, pinch and spread the shoulder blades only. Serratus activation.", cat: "warmup" },
+  { name: "Ramp-Up Sets (First Lift)", sets: 2, reps: "8-10 light", form: "Two light ascending sets on your first lift before touching working weight. Non-negotiable before heavy.", cat: "warmup" },
+];
+
+// Brian's Workout v4 — 5-Day, AM routine separate, back-safe rebuild
 const BRIANS_WORKOUT = {
+  rev: 6,
   name: "Brian's Workout",
-  desc: "6-day leg-biased PPL. Legs 3x/week, upper 2x/week. Warmups on every day, daily core & mobility. Auto-periodized. L4/L5 disc-safe.",
-  profile: { height: "6'1\"", weight: "173lb", age: "35y" },
+  desc: "5-day strength split with the rehab pulled into a separate 20-min AM routine. Legs combined into one strength day + one horizontal/balance/fascia day. Back-safe rebuild: no front squats, no loaded barbell hinging, no box jumps. Core off cables. 50-75 min sessions. 5-min warm-up built into each day.",
+  profile: { height: "6'1\"", weight: "173lb", age: "34y" },
+  compounds: ["Pendulum Squat", "Barbell Hip Thrust", "Smith Machine Incline Press", "Flat DB Press", "Seated DB OHP", "Seal Row", "Single-Arm DB Row", "Lat Pulldown", "Incline DB Press", "Ground Base Jammer"],
+  am: AM_ROUTINE,
   days: {
-    "Day 1 — Push (Full Chest + Shoulders)": [
-      {n:"— 8-MIN WARM-UP —",s:0,r:"",f:"",c:"d"},
-      {n:"Foam Roll: T-Spine + Lats",s:1,r:"60 sec",f:"Roll mid-back over roller, arms crossed. Opens thoracic extension for pressing.",c:"wu"},
-      {n:"Band Pull-Aparts",s:2,r:"20",f:"Arms straight, pull band to chest, squeeze scaps. Preps rear delts + posture.",c:"wu"},
-      {n:"Band Shoulder Dislocates",s:2,r:"12",f:"Wide grip, band overhead and behind. Opens shoulders + t-spine.",c:"wu"},
-      {n:"Scapular Push-Ups",s:2,r:"12",f:"Plank, protract/retract scaps only. Serratus activation.",c:"wu"},
-      {n:"Band Cuff External Rotation",s:2,r:"15 each",f:"Elbow pinned to side, rotate out. Warms rotator cuff before pressing.",c:"wu"},
-      {n:"— WORKING SETS —",s:0,r:"",f:"",c:"d"},
-      {n:"Smith Machine Incline Press",s:4,r:"8-10",f:"30° incline. Retract scaps, drive through upper chest. 2-3 sec eccentric.",c:"main"},
-      {n:"Flat DB Press",s:4,r:"8-10",f:"Flat bench, DBs at chest width. Full stretch, squeeze at top. Mid-chest.",c:"main"},
-      {n:"Low-to-High Cable Flye",s:3,r:"12-15",f:"Cables lowest. Squeeze at forehead height. Upper pec contraction.",c:"main"},
-      {n:"Decline Cable Flye",s:3,r:"12-15",f:"Cables highest. Hands at hip level. Lower pec fibers.",c:"main"},
-      {n:"Landmine Press",s:3,r:"10-12 each",f:"Single arm, staggered stance. Rotational stability + upper chest.",c:"main"},
-      {n:"Seated DB OHP",s:3,r:"10-12",f:"Bench 80°. Full lockout, controlled descent to ear level.",c:"main"},
-      {n:"Cable Lateral Raises",s:3,r:"15",f:"Behind-body path. Shoulder height, 1-sec pause. Strict.",c:"main"},
-      {n:"Tricep Rope Pushdowns",s:3,r:"12-15",f:"Elbows pinned. Spread rope at bottom, squeeze.",c:"main"},
-      {n:"— DAILY CORE —",s:0,r:"",f:"",c:"d"},
-      {n:"90/90 Breathing (Pelvic Floor)",s:2,r:"5 breaths",f:"Hooklying, ribs down, exhale FULLY, engage pelvic floor + deep abs. APT + rib flare reset.",c:"core"},
-      {n:"Dead Bug",s:3,r:"10 each side",f:"Back flat. Extend opposite arm/leg slowly. L4/L5-safe.",c:"core"},
-      {n:"Half-Kneeling Cable Chop",s:3,r:"10 each side",f:"High-to-low arc, rotate from the ribs. Rotational core control.",c:"core"},
-      {n:"Pallof Press ISO Hold",s:2,r:"20 sec each",f:"Cable chest height, press and hold. Anti-rotation.",c:"core"},
-      {n:"— MOBILITY —",s:0,r:"",f:"",c:"d"},
-      {n:"Open Book Stretch",s:2,r:"8 each side",f:"Side-lying, knees stacked. Open top arm. T-spine rotation.",c:"mob"},
-      {n:"Wall Slide",s:2,r:"10",f:"Back/forearms on wall. Slide up maintaining contact. Scap mobility.",c:"mob"},
+    "Day 1 — Legs: Strength": [
+      ...WU_LOWER,
+      { name: "Pendulum Squat", sets: 3, reps: "8-10", form: "Your squat anchor now. ZERO spinal compression - the machine handles your back. Go deep, drive hard. Progress the load here.", cat: "main" },
+      { name: "Leg Curl (Prone)", sets: 3, reps: "8-10", form: "Squeeze at top, 3-sec negative. Hips glued to the pad.", cat: "main" },
+      { name: "Leg Extension", sets: 3, reps: "10-12", form: "1-sec squeeze at lockout, controlled negative. Quad isolation with zero back involvement.", cat: "main" },
+      { name: "Barbell Hip Thrust", sets: 3, reps: "8-10", form: "Posterior tilt at lockout - chin tucked, ribs down. Horizontal loading, generally the most back-friendly heavy glute move. If ANY back discomfort, switch to single-leg bodyweight.", cat: "main" },
+      { name: "Cable Pull-Through", sets: 3, reps: "10-12", form: "Face away, rope between legs. Hinge and snap forward. Your hinge pattern with zero spinal compression - replaces RDLs for now.", cat: "main" },
+      { name: "Reverse Hyper", sets: 3, reps: "12", form: "Hips on pad, legs swing under and up to parallel ONLY. Decompresses the spine while training glutes/erectors - one of the best moves for your disc history.", cat: "main" },
+      { name: "Standing Calf Raise", sets: 3, reps: "10-12", form: "Full stretch at bottom, 2-sec squeeze at top.", cat: "main" },
+      { name: "— CORE —", sets: 0, reps: "", form: "", cat: "divider" },
+      { name: "Suitcase Carry", sets: 3, reps: "40 yd each", form: "Heavy DB one hand, walk tall, shoulders level. Anti-lateral flexion. No cables needed.", cat: "core" },
+      { name: "— HIP FLEXOR + MOBILITY —", sets: 0, reps: "", form: "", cat: "divider" },
+      { name: "Banded Psoas March", sets: 2, reps: "12 each", form: "On your back, band looped over both feet. Pull one knee past 90 toward your chest against the band, slow and controlled. Back stays FLAT on the floor - psoas strength with zero lumbar stress. Above 90 degrees is where the hip flexor actually works.", cat: "main" },
+      { name: "90/90 Hip Switch", sets: 2, reps: "8 each side", form: "Seated, knees at 90/90, rotate both knees side to side without hands. Own the transition slowly. Internal + external rotation mobility in one move.", cat: "mobility" },
     ],
-    "Day 2 — Legs: Quad & Glute": [
-      {n:"— 10-MIN WARM-UP —",s:0,r:"",f:"",c:"d"},
-      {n:"Foam Roll: Quads + Adductors",s:1,r:"60 sec each",f:"Slow rolls, pause on tender spots.",c:"wu"},
-      {n:"Banded Lateral Walk",s:2,r:"15 each way",f:"Mini band above knees. Fire up glute med.",c:"wu"},
-      {n:"90/90 Hip Switch",s:2,r:"8 each side",f:"Rotate between hip positions. Open capsule.",c:"wu"},
-      {n:"Goblet Squat (Primer)",s:2,r:"10",f:"DB at chest, sit deep, 2-sec pause. Warm-up only.",c:"wu"},
-      {n:"Glute Bridge March",s:2,r:"10 each",f:"Bridge up, march legs. Glute activation.",c:"wu"},
-      {n:"— WORKING SETS —",s:0,r:"",f:"",c:"d"},
-      {n:"Front Squat",s:4,r:"8-10",f:"Elbows HIGH. Core braced. Upright torso. Safer for L4/L5.",c:"main"},
-      {n:"Pendulum Squat",s:4,r:"10-12",f:"ZERO spinal compression. Go deep, squeeze quads.",c:"main"},
-      {n:"Bulgarian Split Squat",s:3,r:"10 each",f:"Rear foot on bench. Quad + glute unilateral.",c:"main"},
-      {n:"Barbell Hip Thrust",s:4,r:"10-12",f:"Drive through heels, FULL hip extension. Glute max.",c:"main"},
-      {n:"Cable Hip Abduction",s:3,r:"15 each",f:"Ankle cuff, low cable. Glute med/min. 1-sec pause.",c:"main"},
-      {n:"Standing Calf Raise",s:4,r:"10-12",f:"Full stretch bottom. Explode up, 2-sec squeeze.",c:"main"},
-      {n:"— CORE —",s:0,r:"",f:"",c:"d"},
-      {n:"90/90 Breathing (Pelvic Floor)",s:2,r:"5 breaths",f:"Hooklying, ribs down, exhale fully, engage pelvic floor. APT reset after squats.",c:"core"},
-      {n:"Cable Woodchop",s:3,r:"10 each side",f:"Rotate from the hips, arms follow. Rotational core.",c:"core"},
-      {n:"Suitcase Carry",s:3,r:"40 yd each",f:"Heavy DB, walk tall. Anti-lateral flexion. L4/L5 safe.",c:"core"},
-      {n:"— MOBILITY —",s:0,r:"",f:"",c:"d"},
-      {n:"Couch Stretch",s:2,r:"45 sec each",f:"Rear knee against wall. Squeeze glute. Hip flexor.",c:"mob"},
-      {n:"Wall Ankle Dorsiflexion",s:2,r:"15 each",f:"Foot 4\" from wall, knee over toes. Feeds squat depth.",c:"mob"},
-      {n:"Hip Flexor PAILs/RAILs",s:2,r:"45 sec each",f:"Half-kneeling. PAIL push, RAIL pull. End-range.",c:"mob"},
+    "Day 2 — Push + Shoulders": [
+      ...WU_UPPER,
+      { name: "Smith Machine Incline Press", sets: 3, reps: "6-8", form: "30-degree incline. Retract scaps, drive hard, 2-sec eccentric. Strength anchor.", cat: "main" },
+      { name: "Flat DB Press", sets: 3, reps: "8-10", form: "Full stretch at bottom, drive up and slightly in.", cat: "main" },
+      { name: "Seated DB OHP", sets: 3, reps: "8-10", form: "Bench at 80. Ribs DOWN as you press - do not flare to finish the rep.", cat: "main" },
+      { name: "Cable Lateral Raise", sets: 3, reps: "12", form: "Behind-body path, shoulder height, 1-sec pause. Strict.", cat: "main" },
+      { name: "Rear Delt Cable Flye", sets: 3, reps: "12-15", form: "Cables at face height, cross pattern, squeeze rear delts.", cat: "main" },
+      { name: "Skull Crushers", sets: 3, reps: "8-10", form: "EZ bar to forehead, elbows fixed. Heavy tricep strength move. Control the eccentric.", cat: "main" },
+      { name: "Overhead Rope Extension", sets: 3, reps: "10-12", form: "Face away, elbows by ears, full extension. Long head stretch. Tricep move 2 of 2.", cat: "main" },
+      { name: "— CORE —", sets: 0, reps: "", form: "", cat: "divider" },
+      { name: "Ab Wheel Rollout", sets: 3, reps: "10", form: "Knees on pad. Max stretch WITHOUT the low back arching. Anti-extension - directly fights APT. No cables.", cat: "core" },
     ],
-    "Day 3 — Pull (Hinge Emphasis)": [
-      {n:"— 8-MIN WARM-UP —",s:0,r:"",f:"",c:"d"},
-      {n:"Foam Roll: Upper Back + Lats",s:1,r:"60 sec",f:"Roll lats and mid-back. Preps pulling posture.",c:"wu"},
-      {n:"Band Pull-Aparts",s:2,r:"20",f:"Pull band to chest, squeeze scaps. Rear delt + scap activation.",c:"wu"},
-      {n:"Dead Hang / Scap Pull-Ups",s:2,r:"8",f:"Hang from bar, pull shoulder blades down without bending elbows. Wakes up lats.",c:"wu"},
-      {n:"Band Lat Activation (Straight-Arm)",s:2,r:"15",f:"Band overhead, pull to hips with straight arms. Grooves the lat.",c:"wu"},
-      {n:"Cat-Cow",s:1,r:"10",f:"Alternate flexion/extension. Warms the spine.",c:"wu"},
-      {n:"— WORKING SETS —",s:0,r:"",f:"",c:"d"},
-      {n:"Seal Row",s:4,r:"8-10",f:"Chest on bench. Pull to ribcage, squeeze scaps. ZERO spinal load.",c:"main"},
-      {n:"Single-Arm DB Row",s:3,r:"10-12 each",f:"Knee on bench, flat back. Row to hip. Core braced.",c:"main"},
-      {n:"Cable Pullover",s:3,r:"12-15",f:"Slight hinge, arms straight. Overhead to hips. Feel lats.",c:"main"},
-      {n:"Chest-Supported DB Row",s:3,r:"10-12",f:"Incline bench, chest on pad. Pure lat/rhomboid.",c:"main"},
-      {n:"Face Pulls",s:3,r:"15-20",f:"High cable, external rotation. 2-sec pause. Rear delts.",c:"main"},
-      {n:"Barbell Curl",s:3,r:"10-12",f:"Elbows pinned. 3-sec negative. No body English.",c:"main"},
-      {n:"Hammer Curls",s:3,r:"12 each",f:"Alternating, neutral grip. Brachialis emphasis.",c:"main"},
-      {n:"— DAILY CORE —",s:0,r:"",f:"",c:"d"},
-      {n:"90/90 Breathing (Pelvic Floor)",s:2,r:"5 breaths",f:"Hooklying, ribs down, exhale FULLY, engage pelvic floor + deep abs. APT + rib flare reset.",c:"core"},
-      {n:"Bird Dog",s:3,r:"10 each side",f:"Extend opposite arm/leg, hold 2 sec. McGill-approved.",c:"core"},
-      {n:"Landmine Rotation",s:3,r:"8 each side",f:"Bar at shoulder, rotate across body from the hips. Rotational power.",c:"core"},
-      {n:"Plank Shoulder Tap",s:2,r:"12 each side",f:"High plank, tap opposite shoulder. Anti-rotation.",c:"core"},
-      {n:"— MOBILITY —",s:0,r:"",f:"",c:"d"},
-      {n:"Thread the Needle",s:2,r:"8 each side",f:"Quadruped. Reach under then open. T-spine rotation.",c:"mob"},
-      {n:"Standing Hamstring Sweep",s:2,r:"30 sec each",f:"Foot on box, hinge forward. Posterior chain opener.",c:"mob"},
+    "Day 3 — Pull + Rear Delts": [
+      ...WU_UPPER,
+      { name: "Seal Row", sets: 3, reps: "6-8", form: "Chest on elevated bench. Pull to ribcage, squeeze 1 sec. ZERO spinal load. Strength anchor - go heavy.", cat: "main" },
+      { name: "Single-Arm DB Row", sets: 3, reps: "8-10 each", form: "Knee and hand on bench, flat back. Row to hip.", cat: "main" },
+      { name: "Lat Pulldown", sets: 3, reps: "8-10", form: "Wide grip to upper chest. Squeeze lats, control the return.", cat: "main" },
+      { name: "Face Pulls", sets: 3, reps: "12-15", form: "High cable, pull to ears with external rotation, 2-sec pause. Rear delts + cuff.", cat: "main" },
+      { name: "Barbell Curl", sets: 3, reps: "8-10", form: "Elbows pinned, 3-sec negative. No body English.", cat: "main" },
+      { name: "Hammer Curls", sets: 3, reps: "10 each", form: "Alternating, neutral grip. Brachialis + forearm.", cat: "main" },
+      { name: "Spider Curls", sets: 3, reps: "10-12", form: "Chest on incline bench, arms hanging. Short head, peak squeeze.", cat: "main" },
+      { name: "— CORE —", sets: 0, reps: "", form: "", cat: "divider" },
+      { name: "Weighted Dead Bug", sets: 3, reps: "10 each side", form: "Hold a light DB or plate over your chest. Same rules - back flat, ribs down, slow. No cables.", cat: "core" },
     ],
-    "Day 4 — Legs: Posterior + Power": [
-      {n:"— WARM-UP —",s:0,r:"",f:"",c:"d"},
-      {n:"Foam Roll: Hams + Glutes",s:1,r:"60 sec each",f:"Slow rolls. Prep posterior chain.",c:"wu"},
-      {n:"Banded Glute Bridge",s:2,r:"15",f:"Band above knees, push out at top. Glute primer.",c:"wu"},
-      {n:"Leg Swings",s:2,r:"10 each way",f:"Front/back + lateral. Dynamic hip opener.",c:"wu"},
-      {n:"— WORKING SETS —",s:0,r:"",f:"",c:"d"},
-      {n:"Stiff-Leg DB RDL",s:4,r:"10-12",f:"Hinge until hamstring stretch. FLAT back. L4/L5 safe.",c:"main"},
-      {n:"Leg Curl (Prone)",s:4,r:"10-12",f:"Squeeze at top, 3-sec negative. Hips on pad.",c:"main"},
-      {n:"Walking Lunges",s:3,r:"12 each",f:"Long stride, upright torso. DB load.",c:"main"},
-      {n:"Cable Pull-Through",s:3,r:"12-15",f:"Hip hinge snap. ZERO compression. L4/L5 safe.",c:"main"},
-      {n:"Back Hyperextension",s:3,r:"12-15",f:"Rise to neutral only. Squeeze erectors. BW first 2-3 weeks.",c:"main"},
-      {n:"Seated Calf Raise",s:4,r:"15-20",f:"Full stretch, 2-sec squeeze. Targets soleus.",c:"main"},
-      {n:"— POWER —",s:0,r:"",f:"",c:"d"},
-      {n:"Box Jumps",s:4,r:"5",f:"Soft landing, STEP DOWN. Full hip extension. Quality.",c:"main"},
-      {n:"Med Ball Rotational Slam",s:3,r:"8 each side",f:"Rotate from hips, slam diagonally. Cross-plane.",c:"main"},
-      {n:"Lateral Bound",s:3,r:"8 each side",f:"Single-leg lateral jump, stick 2 sec.",c:"main"},
-      {n:"— CORE —",s:0,r:"",f:"",c:"d"},
-      {n:"90/90 Breathing (Pelvic Floor)",s:2,r:"5 breaths",f:"Hooklying, ribs down, exhale fully, engage pelvic floor. APT reset.",c:"core"},
-      {n:"Tall Kneeling Cable Chop",s:3,r:"10 each side",f:"Pure oblique work. High-to-low arc.",c:"core"},
-      {n:"Cable Woodchop Low-to-High",s:3,r:"10 each side",f:"Rotate from hips. Anti-rotation core.",c:"core"},
-      {n:"— MOBILITY —",s:0,r:"",f:"",c:"d"},
-      {n:"90/90 Hip CARs",s:2,r:"8 each side",f:"Largest circle. Controlled articular rotations.",c:"mob"},
-      {n:"Pigeon Stretch",s:2,r:"45 sec each",f:"Front shin across. Deep external rotator.",c:"mob"},
-      {n:"Adductor Rockback",s:2,r:"10 each side",f:"One leg extended, rock back. Inner thigh.",c:"mob"},
+    "Day 4 — Legs: Horizontal + Balance + Fascia": [
+      ...WU_LOWER,
+      { name: "Ground Base Jammer", sets: 3, reps: "8 each side", form: "Explosive rotational press through the hips - drive from the ground up. Horizontal power that feeds your golf swing directly. Brace hard, exhale on the drive.", cat: "main" },
+      { name: "Lateral Lunge (Goblet)", sets: 3, reps: "8 each", form: "Light goblet hold. Sit into one hip, other leg straight. Frontal-plane strength + adductor fascia line. Stay upright.", cat: "main" },
+      { name: "Single-Leg RDL (Light)", sets: 3, reps: "8 each", form: "BODYWEIGHT or light DB only. Slow hinge on one leg, square hips, reach. Balance + posterior fascia line. If your back says no today, skip it - zero guilt.", cat: "main" },
+      { name: "DB Step-Ups", sets: 3, reps: "8 each", form: "Knee-height box, upright torso, drive through the top heel. Balance + unilateral strength with minimal spine load.", cat: "main" },
+      { name: "Lateral Bounds", sets: 3, reps: "6 each side", form: "Skater hops - push off one leg, land soft on the other, stick 2 sec. Elastic/fascia recoil training. Small hops, quality landings.", cat: "main" },
+      { name: "Back Extension", sets: 3, reps: "12", form: "Rise to NEUTRAL only, never past flat. Squeeze glutes + erectors 1 sec. Reverse hyper lives on Day 1, this lives here.", cat: "main" },
+      { name: "Seated Calf Raise", sets: 3, reps: "15", form: "Full stretch, 2-sec squeeze. Soleus.", cat: "main" },
+      { name: "— CORE —", sets: 0, reps: "", form: "", cat: "divider" },
+      { name: "Copenhagen Plank", sets: 2, reps: "20 sec each", form: "Side plank, top leg on bench. Adductors + obliques - hits rib flare and hip stability. No cables.", cat: "core" },
+      { name: "Side Plank + Hip Dip", sets: 2, reps: "10 each side", form: "Lower the hip toward the floor and back up. Obliques + lateral chain. No cables.", cat: "core" },
+      { name: "— HIP FLEXOR + MOBILITY —", sets: 0, reps: "", form: "", cat: "divider" },
+      { name: "Standing Knee Drive Hold", sets: 2, reps: "20 sec each", form: "Drive one knee above hip height and HOLD. Ribs down, do not lean back. Strengthens the hip flexor in the high range that feeds your golf swing and stride. Hold something for balance if needed.", cat: "main" },
+      { name: "Deep Squat Hold + Hip Shifts", sets: 2, reps: "30 sec", form: "Sit into the deepest squat you own, heels down, shift weight slowly side to side. Opens hips, adductors, and ankles while everything is warm.", cat: "mobility" },
     ],
-    "Day 5 — Upper: Push/Pull Hybrid": [
-      {n:"— 6-MIN WARM-UP —",s:0,r:"",f:"",c:"d"},
-      {n:"Foam Roll: T-Spine",s:1,r:"60 sec",f:"Mid-back extension over roller. Opens thoracic for press + pull.",c:"wu"},
-      {n:"Band Pull-Aparts",s:2,r:"20",f:"Squeeze scaps. Rear delt + posture primer.",c:"wu"},
-      {n:"Scapular Push-Ups",s:2,r:"10",f:"Protract/retract in plank. Serratus.",c:"wu"},
-      {n:"Band Cuff External Rotation",s:2,r:"15 each",f:"Elbow pinned, rotate out. Rotator cuff prep.",c:"wu"},
-      {n:"— WORKING SETS —",s:0,r:"",f:"",c:"d"},
-      {n:"Incline DB Press",s:3,r:"10-12",f:"30° incline. Full stretch, upper chest. 2x frequency.",c:"main"},
-      {n:"Cable Row (Seated)",s:3,r:"10-12",f:"V-grip. Pull to lower chest, squeeze scaps. Stay upright.",c:"main"},
-      {n:"DB Arnold Press",s:3,r:"10-12",f:"Palms in, rotate as you press. All delt heads.",c:"main"},
-      {n:"Lat Pulldown",s:3,r:"10-12",f:"Wide grip to upper chest. Squeeze lats. Controlled.",c:"main"},
-      {n:"Flat Cable Flye",s:3,r:"12-15",f:"Cables mid-height. Constant tension. Mid-chest.",c:"main"},
-      {n:"Face Pulls",s:3,r:"15-20",f:"External rotation at end. Rear delts + cuff.",c:"main"},
-      {n:"Incline DB Curl",s:3,r:"12",f:"45° bench, arms hanging. Long head emphasis.",c:"main"},
-      {n:"Overhead Tricep Extension",s:3,r:"12-15",f:"Rope, face away. Elbows by ears. Long head.",c:"main"},
-      {n:"— DAILY CORE —",s:0,r:"",f:"",c:"d"},
-      {n:"90/90 Breathing (Pelvic Floor)",s:2,r:"5 breaths",f:"Hooklying, ribs down, exhale FULLY, engage pelvic floor + deep abs. APT + rib flare reset.",c:"core"},
-      {n:"Hanging Leg Raise",s:3,r:"10-12",f:"Dead hang, CURL pelvis up. Decompresses spine.",c:"core"},
-      {n:"Cable Woodchop (Low-to-High)",s:3,r:"10 each side",f:"Rotate from hips. Rotational core.",c:"core"},
-      {n:"Ab Wheel Rollout",s:3,r:"10",f:"Knees on pad. No low back arch. Brace hard.",c:"core"},
-      {n:"— MOBILITY —",s:0,r:"",f:"",c:"d"},
-      {n:"Banded Shoulder CARs",s:2,r:"8 each arm",f:"Largest circle. Full ROM exploration.",c:"mob"},
-      {n:"Prone Y-T-W Raises",s:2,r:"8 each pos",f:"Face down. Y/T/W. Scap stability.",c:"mob"},
-    ],
-    "Day 6 — Legs: Mobility & Volume": [
-      {n:"— DEEP MOBILITY —",s:0,r:"",f:"",c:"d"},
-      {n:"90/90 Hip CARs",s:3,r:"8 each side",f:"Full capsule exploration. More volume — make ROM gains.",c:"mob"},
-      {n:"Deep Squat Hold + T-Spine Reach",s:3,r:"30s + 5 each",f:"Deep squat, rotate arm to ceiling. Hip + thoracic.",c:"mob"},
-      {n:"Half-Kneeling Adductor Dip",s:2,r:"10 each side",f:"Shift laterally. Opens groin. Slow.",c:"mob"},
-      {n:"Supine Spinal Twist",s:2,r:"45 sec each",f:"Knee across body. Gravity. Safe for L4/L5.",c:"mob"},
-      {n:"Wall Ankle Dorsiflexion",s:2,r:"15 each",f:"Knee over toes. Feeds everything.",c:"mob"},
-      {n:"Hip Flexor PAILs/RAILs",s:2,r:"60 sec each",f:"Longer holds. PAIL 15 sec, RAIL 15 sec.",c:"mob"},
-      {n:"Frog Stretch",s:2,r:"45 sec",f:"Widen knees max. Rock forward/back. Adductor opener.",c:"mob"},
-      {n:"— VOLUME —",s:0,r:"",f:"",c:"d"},
-      {n:"Pendulum Squat (Wide)",s:3,r:"12-15",f:"Wide feet, toes out. Inner quads + adductors. Zero spinal load.",c:"main"},
-      {n:"Pendulum Squat (Tempo)",s:3,r:"15",f:"3-sec down, 1-sec pause, 2-sec up. TUT. Chase the pump.",c:"main"},
-      {n:"Single-Leg Leg Curl",s:3,r:"12 each",f:"Unilateral hamstring. Address imbalances.",c:"main"},
-      {n:"Leg Extension (Burnout)",s:2,r:"20-25",f:"Light, high reps. Drop set last set.",c:"main"},
-      {n:"Standing Calf Raise",s:3,r:"15-20",f:"Lighter than Day 2. Volume day.",c:"main"},
-      {n:"— CORE CIRCUIT —",s:0,r:"",f:"",c:"d"},
-      {n:"90/90 Breathing (Pelvic Floor)",s:2,r:"5 breaths",f:"Hooklying, ribs down, exhale fully, engage pelvic floor. Primes deep core for the circuit.",c:"core"},
-      {n:"McGill Curl-Up",s:3,r:"10",f:"Hands under low back. Head/shoulders only. Disc-safe gold standard.",c:"core"},
-      {n:"Side Plank + Hip Dip",s:3,r:"12 each side",f:"Lower hip to floor and back. Obliques.",c:"core"},
-      {n:"Copenhagen Plank",s:2,r:"20 sec each",f:"Top leg on bench. Adductors + obliques.",c:"core"},
-      {n:"Back Hyperextension (Slow)",s:3,r:"15",f:"3-sec up, hold, 3-sec down. Stabilizer endurance.",c:"core"},
-      {n:"Bear Crawl Hold",s:2,r:"30 sec",f:"Knees 1\" off ground. Total core. Breathe.",c:"core"},
+    "Day 5 — Upper Hybrid": [
+      ...WU_UPPER,
+      { name: "Incline DB Press", sets: 3, reps: "8-10", form: "30-degree, full stretch. Second upper-chest hit of the week.", cat: "main" },
+      { name: "Chest-Supported DB Row", sets: 3, reps: "8-10", form: "Chest on incline pad. Pure lat/rhomboid, zero spinal load.", cat: "main" },
+      { name: "DB Arnold Press", sets: 3, reps: "10", form: "Palms in, rotate as you press. Ribs down at lockout.", cat: "main" },
+      { name: "Lateral Raise (DB)", sets: 3, reps: "12", form: "Slight forward lean, raise to shoulder height. Side delt hit 2 of 2 this week.", cat: "main" },
+      { name: "Incline DB Curl", sets: 3, reps: "10", form: "45-degree bench, arms hanging. Long head stretch.", cat: "main" },
+      { name: "Overhead DB Extension", sets: 3, reps: "10-12", form: "Both hands on one DB behind head, elbows in, full extension.", cat: "main" },
+      { name: "— CORE —", sets: 0, reps: "", form: "", cat: "divider" },
+      { name: "Hanging Leg Raise", sets: 3, reps: "12", form: "Dead hang, CURL the pelvis up. Posterior tilt under load = APT correction, and it decompresses the spine. No cables.", cat: "core" },
     ],
   },
 };
 
-// Normalize exercise format
-const normEx = (ex) => ex.n ? { name:ex.n, sets:ex.s, reps:ex.r, form:ex.f, cat:{main:"main",core:"core",mob:"mobility",wu:"warmup",d:"divider"}[ex.c]||ex.c } : ex;
-const CAT_COLORS = { main:"#d4a04a", core:"#5ec98e", mobility:"#70b8e0", warmup:"#e8a060", divider:"#555" };
+const CAT_COLORS = { main: "#d4a04a", core: "#5ec98e", mobility: "#70b8e0", warmup: "#e8a060", divider: "#555", custom: "#b58ee0" };
 const getToday = () => new Date().toISOString().split("T")[0];
-const fmtDate = (d) => new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
-const weeksSinceStart = (s,c) => Math.max(1,Math.floor((new Date(c+"T12:00:00")-new Date(s+"T12:00:00"))/864e5/7)+1);
-const getWeekKey = (d) => { const dt=new Date(d+"T12:00:00"),yr=dt.getFullYear(),j=new Date(yr,0,1); return yr+"-W"+String(Math.ceil(((dt-j)/864e5+j.getDay()+1)/7)).padStart(2,"0"); };
+const fmtDate = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const weeksSinceStart = (s, c) => Math.max(1, Math.floor((new Date(c + "T12:00:00") - new Date(s + "T12:00:00")) / 864e5 / 7) + 1);
+const getWeekKey = (d) => { const dt = new Date(d + "T12:00:00"), yr = dt.getFullYear(), j = new Date(yr, 0, 1); return yr + "-W" + String(Math.ceil(((dt - j) / 864e5 + j.getDay() + 1) / 7)).padStart(2, "0"); };
+const defaultStart = () => { const d = new Date(); d.setDate(d.getDate() - 21); return d.toISOString().split("T")[0]; };
+const fmtTimer = (t) => Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+const AM_DAY = "AM Routine";
 
-// ═══ APP ════════════════════════════════════════════════════════════
+function ProgressChart({ data, exerciseName, color }) {
+  const points = [];
+  const entries = Object.entries(data).filter(([k, dd]) => dd[exerciseName] && dd[exerciseName].some(s => s.weight)).sort(([a], [b]) => a.localeCompare(b));
+  entries.forEach(([k, dd]) => {
+    const date = k.split("::")[0];
+    let maxW = 0;
+    dd[exerciseName].forEach(s => { const w = parseFloat(s.weight) || 0; if (w > maxW) maxW = w; });
+    if (maxW > 0) points.push({ date, weight: maxW });
+  });
+  if (points.length < 2) return <div style={{ color: "#8b8880", fontSize: 12, padding: "10px 0" }}>Need 2+ sessions to chart {exerciseName}</div>;
+  const maxW = Math.max(...points.map(p => p.weight));
+  const minW = Math.min(...points.map(p => p.weight));
+  const range = maxW - minW || 10;
+  const padded = range * 0.15;
+  const yMin = minW - padded;
+  const yMax = maxW + padded;
+  const W = 300, H = 120;
+  const pts = points.map((p, i) => ({
+    x: points.length === 1 ? W / 2 : (i / (points.length - 1)) * (W - 20) + 10,
+    y: H - 10 - ((p.weight - yMin) / (yMax - yMin)) * (H - 20),
+  }));
+  const pathD = pts.map((p, i) => (i === 0 ? "M" : "L") + p.x + "," + p.y).join(" ");
+  const latest = points[points.length - 1];
+  const first = points[0];
+  const diff = latest.weight - first.weight;
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+        <span style={{ fontSize: 13, fontWeight: 700 }}>{exerciseName}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 18, fontWeight: 900, color: color, fontFamily: "monospace" }}>{latest.weight}</span>
+          <span style={{ fontSize: 11, fontWeight: 700, fontFamily: "monospace", color: diff >= 0 ? "#5ec98e" : "#e86060" }}>{diff >= 0 ? "+" : ""}{diff} lbs</span>
+        </div>
+      </div>
+      <svg viewBox={"0 0 " + W + " " + H} style={{ width: "100%", height: 120, background: "#252a31", borderRadius: 8 }}>
+        <path d={pathD} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        {pts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="4" fill={color} />)}
+        <text x={pts[pts.length-1].x} y={pts[pts.length-1].y - 10} fill={color} fontSize="11" fontWeight="700" textAnchor="middle" fontFamily="monospace">{latest.weight}</text>
+        {pts.length > 1 && <text x={pts[0].x} y={pts[0].y - 10} fill="#8b8880" fontSize="10" textAnchor="middle" fontFamily="monospace">{first.weight}</text>}
+      </svg>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "#8b8880", marginTop: 2, fontFamily: "monospace" }}>
+        <span>{fmtDate(first.date)}</span>
+        <span>{points.length} sessions</span>
+        <span>{fmtDate(latest.date)}</span>
+      </div>
+    </div>
+  );
+}
+
 function App() {
-  const [screen,setScreen]=useState("loading");
-  const [program,setProgram]=useState(null);
-  const [data,setData]=useState({});
-  const [config,setConfig]=useState({startDate:getToday()});
-  const [completed,setCompleted]=useState({});
-  const [profile,setProfile]=useState({});
-  const [view,setView]=useState("train");
-  const [selDate,setSelDate]=useState(getToday());
-  const [selDay,setSelDay]=useState(0);
-  const [showForm,setShowForm]=useState({});
-  const [toast,setToast]=useState(null);
-  const [expWeeks,setExpWeeks]=useState({});
-  const [importText,setImportText]=useState("");
-  const tRef=useRef();
-  const saveSkip=useRef({d:0,c:0,cp:0});
+  const [screen, setScreen] = useState("loading");
+  const [program, setProgram] = useState(null);
+  const [data, setData] = useState({});
+  const [config, setConfig] = useState({ startDate: defaultStart() });
+  const [completed, setCompleted] = useState({});
+  const [profile, setProfile] = useState({});
+  const [custom, setCustom] = useState({});
+  const [view, setView] = useState("train");
+  const [selDate, setSelDate] = useState(getToday());
+  const [selDay, setSelDay] = useState(0);
+  const [showForm, setShowForm] = useState({});
+  const [toast, setToast] = useState(null);
+  const [expWeeks, setExpWeeks] = useState({});
+  const [importText, setImportText] = useState("");
+  const [cName, setCName] = useState("");
+  const [cSets, setCSets] = useState("3");
+  const [cReps, setCReps] = useState("8-10");
+  const [timerEnd, setTimerEnd] = useState(null);
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const tRef = useRef();
+  const saveSkip = useRef({ d: 0, c: 0, cp: 0, cu: 0 });
 
-  useEffect(()=>{(async()=>{
+  useEffect(() => { (async () => {
     try {
-      const p=await dbGet("program"); const d=await dbGet("data"); const cfg=await dbGet("config"); const cp=await dbGet("completed"); const pr=await dbGet("profile");
-      if(p)setProgram(p); if(d)setData(d); if(cfg)setConfig(cfg); if(cp)setCompleted(cp); if(pr)setProfile(pr);
-      setScreen(p?"main":"landing");
-    } catch(e) { console.error(e); setScreen("landing"); }
-  })();},[]);
+      const p = await dbGet("program"); const d = await dbGet("data"); const cfg = await dbGet("config"); const cp = await dbGet("completed"); const pr = await dbGet("profile"); const cu = await dbGet("custom");
+      if (d) setData(d); if (cfg) setConfig(cfg); if (cp) setCompleted(cp); if (pr) setProfile(pr); if (cu) setCustom(cu);
+      if (p && p.rev >= 6) { setProgram(p); setScreen("main"); }
+      else setScreen("landing");
+    } catch (e) { console.error(e); setScreen("landing"); }
+  })(); }, []);
 
-  useEffect(()=>{if(screen==="main"){if(saveSkip.current.d++>0)dbSet("data",data).catch(()=>{});}},[data]);
-  useEffect(()=>{if(screen==="main"){if(saveSkip.current.c++>0)dbSet("config",config).catch(()=>{});}},[config]);
-  useEffect(()=>{if(screen==="main"){if(saveSkip.current.cp++>0)dbSet("completed",completed).catch(()=>{});}},[completed]);
+  useEffect(() => { if (screen === "main") { if (saveSkip.current.d++ > 0) dbSet("data", data).catch(() => {}); } }, [data]);
+  useEffect(() => { if (screen === "main") { if (saveSkip.current.c++ > 0) dbSet("config", config).catch(() => {}); } }, [config]);
+  useEffect(() => { if (screen === "main") { if (saveSkip.current.cp++ > 0) dbSet("completed", completed).catch(() => {}); } }, [completed]);
+  useEffect(() => { if (screen === "main") { if (saveSkip.current.cu++ > 0) dbSet("custom", custom).catch(() => {}); } }, [custom]);
 
-  const flash=(m)=>{setToast(m);clearTimeout(tRef.current);tRef.current=setTimeout(()=>setToast(null),2200);};
+  useEffect(() => {
+    if (!timerEnd) return;
+    const iv = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(iv);
+  }, [timerEnd]);
+  const timerLeft = timerEnd ? Math.max(0, Math.ceil((timerEnd - now) / 1000)) : 0;
+  const timerDone = timerEnd && timerLeft === 0;
+  const startTimer = (secs) => { setTimerEnd(Date.now() + secs * 1000); setTimerOpen(false); };
+
+  const flash = (m) => { setToast(m); clearTimeout(tRef.current); tRef.current = setTimeout(() => setToast(null), 2200); };
 
   const selectPreset = async () => {
-    const prog = {};
-    Object.entries(BRIANS_WORKOUT.days).forEach(([day,exs])=>{ prog[day]=exs.map(normEx); });
-    const p = {name:BRIANS_WORKOUT.name, desc:BRIANS_WORKOUT.desc, days:prog};
-    setProgram(p); setProfile(BRIANS_WORKOUT.profile);
-    await dbSet("program",p); await dbSet("profile",BRIANS_WORKOUT.profile);
-    setScreen("main"); flash("Brian's Workout loaded!");
+    setProgram(BRIANS_WORKOUT); setProfile(BRIANS_WORKOUT.profile);
+    await dbSet("program", BRIANS_WORKOUT); await dbSet("profile", BRIANS_WORKOUT.profile);
+    if (!(await dbGet("config"))) { const c = { startDate: defaultStart() }; setConfig(c); await dbSet("config", c); }
+    setScreen("main"); flash("Brian's Workout v6 loaded!");
   };
 
   const daysOrder = program ? Object.keys(program.days) : [];
-  const dayKey = daysOrder.length ? selDate+"::"+daysOrder[selDay] : "";
-  const dayData = data[dayKey]||{};
-  const exercises = program ? (program.days[daysOrder[selDay]]||[]) : [];
-  const wn = weeksSinceStart(config.startDate,selDate);
+  const dayName = daysOrder[selDay] || "";
+  const dayKey = dayName ? selDate + "::" + dayName : "";
+  const dayData = data[dayKey] || {};
+  const baseExercises = program ? (program.days[dayName] || []) : [];
+  const customForDay = (custom[dayName] || []).map(e => ({ ...e, cat: "custom", isCustom: true }));
+  const exercises = [...baseExercises, ...customForDay];
+  const wn = weeksSinceStart(config.startDate, selDate);
   const phase = getPhase(wn);
   const cw = getCycleWeek(wn);
   const locked = !!completed[dayKey];
 
-  const tSets = Object.values(dayData).reduce((a,s)=>a+(s?s.filter(x=>x.reps).length:0),0);
-  const tReps = Object.values(dayData).reduce((a,s)=>a+(s?s.reduce((b,x)=>b+(parseInt(x.reps)||0),0):0),0);
+  const amList = program ? (program.am || []) : [];
+  const amKey = selDate + "::" + AM_DAY;
+  const amData = data[amKey] || {};
+  const amDone = amList.filter(ex => amData[ex.name] && amData[ex.name].length).length;
+  const toggleAm = (exName) => {
+    setData(p => {
+      const dd = { ...(p[amKey] || {}) };
+      if (dd[exName] && dd[exName].length) delete dd[exName];
+      else dd[exName] = [{ reps: "1", weight: "", rpe: "" }];
+      const np = { ...p };
+      if (Object.keys(dd).length) np[amKey] = dd; else delete np[amKey];
+      return np;
+    });
+  };
+  const last7 = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const ds = d.toISOString().split("T")[0];
+    const k = ds + "::" + AM_DAY;
+    last7.push({ date: ds, done: !!(data[k] && Object.keys(data[k]).length) });
+  }
 
-  const upd=(ex,si,field,val)=>{if(locked)return;setData(p=>{const dd={...(p[dayKey]||{})};const s=[...(dd[ex]||[])];while(s.length<=si)s.push({reps:"",weight:""});s[si]={...s[si],[field]:val};dd[ex]=s;return{...p,[dayKey]:dd};});};
-  const addS=(ex)=>{if(locked)return;setData(p=>{const dd={...(p[dayKey]||{})};const s=[...(dd[ex]||[])];let pf={reps:"",weight:""};if(s.length>0){const l=s[s.length-1];pf={reps:l.reps||"",weight:l.weight||""};}else{const pr=getPrv(ex);if(pr&&pr.length)pf={reps:pr[0].reps||"",weight:pr[0].weight||""};}s.push(pf);dd[ex]=s;return{...p,[dayKey]:dd};});};
-  const remS=(ex,si)=>{if(locked)return;setData(p=>{const dd={...(p[dayKey]||{})};const s=[...(dd[ex]||[])];s.splice(si,1);if(!s.length)delete dd[ex];else dd[ex]=s;return{...p,[dayKey]:dd};});};
-  const getPrv=(ex)=>{if(!daysOrder[selDay])return null;const e=Object.entries(data).filter(([k])=>k.endsWith(daysOrder[selDay])&&k!==dayKey).sort(([a],[b])=>b.localeCompare(a));for(const[,dd]of e){if(dd[ex]&&dd[ex].length)return dd[ex];}return null;};
-  const shiftD=(n)=>{const d=new Date(selDate+"T12:00:00");d.setDate(d.getDate()+n);setSelDate(d.toISOString().split("T")[0]);};
+  const tSets = Object.values(dayData).reduce((a, s) => a + (s ? s.filter(x => x.reps).length : 0), 0);
+  const tReps = Object.values(dayData).reduce((a, s) => a + (s ? s.reduce((b, x) => b + (parseInt(x.reps) || 0), 0) : 0), 0);
 
-  const complete=async()=>{if(tSets===0){flash("Log at least one set");return;}const nc={...completed,[dayKey]:{at:new Date().toISOString(),sets:tSets,reps:tReps}};setCompleted(nc);await dbSet("completed",nc);await dbSet("data",data);flash("Workout complete!");};
-  const unlock=()=>{if(confirm("Unlock for editing?")){setCompleted(p=>{const n={...p};delete n[dayKey];return n;});flash("Unlocked");}};
+  const getPrev = (ex) => {
+    const entries = Object.entries(data).filter(([k]) => k !== dayKey && !k.endsWith("::" + AM_DAY)).sort(([a], [b]) => b.localeCompare(a));
+    for (const [, dd] of entries) { if (dd[ex] && dd[ex].length && dd[ex].some(s => s.reps)) return dd[ex]; }
+    return null;
+  };
+  const prevBest = (sets) => {
+    let best = null;
+    (sets || []).forEach(s => {
+      const w = parseFloat(s.weight) || 0, r = parseInt(s.reps) || 0;
+      if (r > 0 && (!best || w > best.w || (w === best.w && r > best.r))) best = { w, r };
+    });
+    return best;
+  };
 
-  const exportD=()=>{const p=JSON.stringify({data,config,completed,program,profile,v:"v6",at:new Date().toISOString()});if(navigator.clipboard?.writeText)navigator.clipboard.writeText(p).then(()=>flash("Copied!")).catch(()=>flash("Copy failed"));};
-  const importD=(raw)=>{try{const p=JSON.parse(raw.trim());if(p.data)setData(p.data);if(p.config)setConfig(p.config);if(p.completed)setCompleted(p.completed);if(p.program){setProgram(p.program);dbSet("program",p.program);}if(p.profile){setProfile(p.profile);dbSet("profile",p.profile);}setImportText("");flash("Imported!");if(!program&&p.program)setScreen("main");}catch{flash("Import failed");}};
+  const updateSet = (ex, si, field, val) => { if (locked) return; setData(p => { const dd = { ...(p[dayKey] || {}) }; const s = [...(dd[ex] || [])]; while (s.length <= si) s.push({ reps: "", weight: "", rpe: "" }); s[si] = { ...s[si], [field]: val }; dd[ex] = s; return { ...p, [dayKey]: dd }; }); };
+  const addSet = (ex) => {
+    if (locked) return;
+    setData(p => {
+      const dd = { ...(p[dayKey] || {}) }; const s = [...(dd[ex] || [])];
+      let pf = { reps: "", weight: "", rpe: "" };
+      if (s.length > 0) { const l = s[s.length - 1]; pf = { reps: l.reps || "", weight: l.weight || "", rpe: "" }; }
+      else { const pr = getPrev(ex); if (pr && pr.length) pf = { reps: pr[0].reps || "", weight: pr[0].weight || "", rpe: "" }; }
+      s.push(pf); dd[ex] = s; return { ...p, [dayKey]: dd };
+    });
+  };
+  const removeSet = (ex, si) => { if (locked) return; setData(p => { const dd = { ...(p[dayKey] || {}) }; const s = [...(dd[ex] || [])]; s.splice(si, 1); if (!s.length) delete dd[ex]; else dd[ex] = s; return { ...p, [dayKey]: dd }; }); };
+  const shiftDate = (n) => { const d = new Date(selDate + "T12:00:00"); d.setDate(d.getDate() + n); setSelDate(d.toISOString().split("T")[0]); };
 
-  const allKeys=Object.keys(data).filter(k=>{const dd=data[k];return dd&&Object.values(dd).some(s=>s&&s.length&&s.some(x=>x.reps));}).sort((a,b)=>b.localeCompare(a));
-  const wkMap={};allKeys.forEach(k=>{const d=k.split("::")[0];const wk=getWeekKey(d);if(!wkMap[wk])wkMap[wk]={entries:[],tS:0,tR:0,days:new Set()};wkMap[wk].entries.push(k);wkMap[wk].days.add(d);Object.values(data[k]).forEach(sets=>{if(sets)sets.forEach(s=>{if(s.reps){wkMap[wk].tS++;wkMap[wk].tR+=parseInt(s.reps)||0;}});});});
-  const sWeeks=Object.keys(wkMap).sort((a,b)=>b.localeCompare(a));
+  const addCustom = () => {
+    const nm = cName.trim();
+    if (!nm) { flash("Name the exercise first"); return; }
+    setCustom(p => ({ ...p, [dayName]: [...(p[dayName] || []), { name: nm, sets: parseInt(cSets) || 3, reps: cReps.trim() || "8-10", form: "" }] }));
+    setCName(""); flash("Added " + nm);
+  };
+  const removeCustom = (nm) => {
+    if (!confirm("Remove " + nm + " from this day?")) return;
+    setCustom(p => ({ ...p, [dayName]: (p[dayName] || []).filter(e => e.name !== nm) }));
+  };
 
-  const C={bg:"#171a1f",card:"#1e2228",brd:"#2d333b",acc:"#d4a04a",accD:"rgba(212,160,74,0.14)",txt:"#ecede8",mut:"#8b8880",inp:"#252a31"};
+  const completeWorkout = async () => {
+    if (tSets === 0) { flash("Log at least one set"); return; }
+    const nc = { ...completed, [dayKey]: { at: new Date().toISOString(), sets: tSets, reps: tReps } };
+    setCompleted(nc); await dbSet("completed", nc); await dbSet("data", data); flash("Workout complete!");
+  };
+  const unlockWorkout = () => { if (confirm("Unlock for editing?")) { setCompleted(p => { const n = { ...p }; delete n[dayKey]; return n; }); flash("Unlocked"); } };
 
-  // ═══ LOADING
-  if(screen==="loading") return <div style={{display:"flex",justifyContent:"center",alignItems:"center",height:"100vh",background:C.bg}}><div style={{width:28,height:28,borderRadius:"50%",border:"3px solid "+C.brd,borderTopColor:C.acc,animation:"spin .8s linear infinite"}}/><style>{"@keyframes spin{to{transform:rotate(360deg)}}"}</style></div>;
+  const exportData = () => {
+    const p = JSON.stringify({ data, config, completed, program, profile, custom, v: "v9", at: new Date().toISOString() });
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(p).then(() => flash("Copied!")).catch(() => flash("Copy failed"));
+  };
+  const importData = (raw) => {
+    try {
+      const p = JSON.parse(raw.trim());
+      if (p.data) setData(p.data); if (p.config) setConfig(p.config); if (p.completed) setCompleted(p.completed);
+      if (p.custom) setCustom(p.custom);
+      if (p.program) { setProgram(p.program); dbSet("program", p.program); }
+      if (p.profile) { setProfile(p.profile); dbSet("profile", p.profile); }
+      setImportText(""); flash("Imported!");
+      if (p.program) setScreen("main");
+    } catch { flash("Import failed"); }
+  };
 
-  // ═══ LANDING
-  if(screen==="landing") return (
-    <div style={{background:C.bg,minHeight:"100vh",padding:"36px 20px",fontFamily:"'Outfit',sans-serif",color:C.txt,maxWidth:540,margin:"0 auto"}}>
-      {toast&&<div style={T.toast}>{toast}</div>}
-      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
-        <span style={{color:C.acc,fontSize:28,fontWeight:900}}>◈</span>
-        <span style={{fontFamily:"monospace",fontSize:22,fontWeight:700,letterSpacing:5,color:C.acc}}>IRON LOG</span>
+  const allKeys = Object.keys(data).filter(k => { const dd = data[k]; return dd && Object.values(dd).some(s => s && s.length && s.some(x => x.reps)); }).sort((a, b) => b.localeCompare(a));
+  const weekMap = {};
+  allKeys.filter(k => !k.endsWith("::" + AM_DAY)).forEach(k => {
+    const d = k.split("::")[0]; const wk = getWeekKey(d);
+    if (!weekMap[wk]) weekMap[wk] = { entries: [], tS: 0, tR: 0, days: new Set() };
+    weekMap[wk].entries.push(k); weekMap[wk].days.add(d);
+    Object.values(data[k]).forEach(ss => { if (ss) ss.forEach(s => { if (s.reps) { weekMap[wk].tS++; weekMap[wk].tR += parseInt(s.reps) || 0; } }); });
+  });
+  const sortedWeeks = Object.keys(weekMap).sort((a, b) => b.localeCompare(a));
+
+  const C = { bg: "#171a1f", cd: "#1e2228", bd: "#2d333b", ac: "#d4a04a", aD: "rgba(212,160,74,0.14)", tx: "#ecede8", mt: "#8b8880", ip: "#252a31", gr: "#5ec98e", rd: "#e86060", pu: "#b58ee0" };
+  const T = {
+    toast: { position: "fixed", top: "calc(16px + env(safe-area-inset-top,0px))", left: "50%", transform: "translateX(-50%)", background: C.ac, color: "#111", padding: "8px 24px", borderRadius: 8, fontWeight: 700, fontSize: 13, zIndex: 999 },
+    inp: { background: C.ip, border: "1px solid " + C.bd, borderRadius: 6, color: C.tx, padding: "7px 8px", fontSize: 14, fontWeight: 600, width: 60, textAlign: "center", outline: "none", fontFamily: "monospace" },
+    arr: { background: C.cd, border: "1px solid " + C.bd, color: C.tx, width: 36, height: 36, borderRadius: 8, fontSize: 20, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
+    pill: { background: C.aD, color: C.ac, padding: "2px 9px", borderRadius: 4, fontSize: 11, fontWeight: 700, fontFamily: "monospace" },
+    card: { background: C.cd, borderRadius: 10, border: "1px solid " + C.bd, padding: 16, marginBottom: 12 },
+    sec: { fontFamily: "monospace", fontSize: 12, fontWeight: 700, letterSpacing: 2.5, color: C.ac, marginBottom: 14, textTransform: "uppercase" },
+    exp: { width: "100%", padding: 12, background: C.aD, color: C.ac, border: "1px solid " + C.ac, borderRadius: 8, fontWeight: 700, fontSize: 13, cursor: "pointer" },
+  };
+
+  if (screen === "loading") return (
+    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", background: C.bg }}>
+      <div style={{ width: 28, height: 28, borderRadius: "50%", border: "3px solid " + C.bd, borderTopColor: C.ac, animation: "spin .8s linear infinite" }} />
+    </div>
+  );
+
+  if (screen === "landing") return (
+    <div style={{ background: C.bg, minHeight: "100vh", padding: "calc(36px + env(safe-area-inset-top,0px)) 20px 36px", maxWidth: 540, margin: "0 auto", color: C.tx }}>
+      {toast && <div style={T.toast}>{toast}</div>}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+        <span style={{ color: C.ac, fontSize: 28, fontWeight: 900 }}>&#9672;</span>
+        <span style={{ fontFamily: "monospace", fontSize: 22, fontWeight: 700, letterSpacing: 5, color: C.ac }}>IRON LOG</span>
       </div>
-      <h1 style={{fontSize:34,fontWeight:900,lineHeight:1.15,margin:"24px 0 12px"}}>Your gym.<br/>Your <em style={{fontStyle:"italic",color:C.acc}}>plan</em>.<br/>Your rules.</h1>
-      <p style={{fontSize:14,color:C.mut,lineHeight:1.6,marginBottom:28}}>Choose a pre-built program or import your existing data.</p>
-
-      <div onClick={selectPreset} style={{background:C.card,border:"1px solid "+C.brd,borderRadius:14,padding:20,marginBottom:12,cursor:"pointer",position:"relative"}}>
-        <span style={{position:"absolute",top:12,right:12,fontSize:9,fontWeight:700,padding:"3px 10px",borderRadius:4,letterSpacing:1,background:C.accD,color:C.acc,fontFamily:"monospace"}}>PRESET</span>
-        <h3 style={{fontSize:16,fontWeight:800,color:C.acc,marginBottom:6}}>◈ Brian's Workout</h3>
-        <p style={{fontSize:12,color:C.mut,lineHeight:1.5}}>6-day leg-biased PPL. Legs 3x/week, upper body 2x/week. Warmups + daily core & mobility. Auto-periodized. L4/L5 disc-safe.</p>
+      <h1 style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.15, margin: "24px 0 12px" }}>Stronger.<br />Straighter.<br /><em style={{ fontStyle: "italic", color: C.ac }}>Built to last.</em></h1>
+      <p style={{ fontSize: 14, color: C.mt, lineHeight: 1.6, marginBottom: 28 }}>5-day strength split. 20-min AM rehab routine, separate from the gym.</p>
+      <div onClick={selectPreset} style={{ background: C.cd, border: "1px solid " + C.bd, borderRadius: 14, padding: 20, marginBottom: 12, cursor: "pointer", position: "relative" }}>
+        <span style={{ position: "absolute", top: 12, right: 12, fontSize: 9, fontWeight: 700, padding: "3px 10px", borderRadius: 4, letterSpacing: 1, background: C.aD, color: C.ac, fontFamily: "monospace" }}>v6</span>
+        <h3 style={{ fontSize: 16, fontWeight: 800, color: C.ac, marginBottom: 6 }}>&#9672; Brian's Workout</h3>
+        <p style={{ fontSize: 12, color: C.mt, lineHeight: 1.5 }}>Combined leg strength day + horizontal/balance/fascia day. AM routine tab. Custom exercises. Back-safe rebuild. Core off cables. Your history carries over.</p>
       </div>
-
-      <div style={{background:C.card,border:"1px dashed "+C.brd,borderRadius:14,padding:20}}>
-        <h3 style={{fontSize:16,fontWeight:800,color:C.mut,marginBottom:6}}>↑ Import Existing Data</h3>
-        <p style={{fontSize:12,color:C.mut,lineHeight:1.5,marginBottom:8}}>Paste previously exported data to restore.</p>
-        <textarea value={importText} onChange={e=>setImportText(e.target.value)} placeholder="Paste export data..." style={{width:"100%",minHeight:70,background:C.inp,border:"1px solid "+C.brd,borderRadius:8,color:C.txt,padding:10,fontSize:11,fontFamily:"monospace",resize:"vertical"}}/>
-        {importText.trim()&&<button onClick={()=>importD(importText)} style={{width:"100%",padding:12,marginTop:8,background:C.accD,color:C.acc,border:"1px solid "+C.acc,borderRadius:8,fontWeight:700,fontSize:13}}>Import</button>}
+      <div style={{ background: C.cd, border: "1px dashed " + C.bd, borderRadius: 14, padding: 20 }}>
+        <h3 style={{ fontSize: 16, fontWeight: 800, color: C.mt, marginBottom: 6 }}>Import Backup</h3>
+        <textarea value={importText} onChange={e => setImportText(e.target.value)} placeholder="Paste export data..." style={{ width: "100%", minHeight: 70, background: C.ip, border: "1px solid " + C.bd, borderRadius: 8, color: C.tx, padding: 10, fontSize: 11, resize: "vertical", marginTop: 8 }} />
+        {importText.trim() && <button onClick={() => importData(importText)} style={{ ...T.exp, marginTop: 8 }}>Import</button>}
       </div>
     </div>
   );
 
-  if(!program) return null;
+  if (!program) return null;
+  const compoundList = program.compounds || [];
 
-  // ═══ MAIN
   return (
-    <div style={{background:C.bg,minHeight:"100vh",fontFamily:"'Outfit',sans-serif",color:C.txt,maxWidth:540,margin:"0 auto",paddingBottom:70}}>
-      <style>{"@keyframes spin{to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}"}</style>
-      {toast&&<div style={T.toast}>{toast}</div>}
+    <div style={{ background: C.bg, minHeight: "100vh", maxWidth: 540, margin: "0 auto", paddingTop: "env(safe-area-inset-top,0px)", paddingBottom: "calc(80px + env(safe-area-inset-bottom,0px))", color: C.tx }}>
+      {toast && <div style={T.toast}>{toast}</div>}
+      <style>{"@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}"}</style>
 
-      {/* Header */}
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"16px 16px 10px",borderBottom:"1px solid "+C.brd}}>
-        <div style={{display:"flex",alignItems:"center",gap:8}}>
-          <span style={{color:C.acc,fontSize:20}}>◈</span>
-          <span style={{fontFamily:"monospace",fontSize:15,fontWeight:700,letterSpacing:4,color:C.acc}}>IRON LOG</span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 16px 10px", borderBottom: "1px solid " + C.bd }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ color: C.ac, fontSize: 20 }}>&#9672;</span>
+          <span style={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, letterSpacing: 4, color: C.ac }}>IRON LOG</span>
         </div>
-        <div style={{display:"flex",gap:6}}>
-          {[profile.height,profile.weight,profile.age].filter(Boolean).map((v,i)=><span key={i} style={{background:C.accD,color:C.acc,padding:"3px 10px",borderRadius:5,fontSize:11,fontWeight:700}}>{v}</span>)}
+        <div style={{ display: "flex", gap: 6 }}>
+          {[profile.height, profile.weight, profile.age].filter(Boolean).map((v, i) => <span key={i} style={{ background: C.aD, color: C.ac, padding: "3px 10px", borderRadius: 5, fontSize: 11, fontWeight: 700 }}>{v}</span>)}
         </div>
       </div>
 
-      {/* Phase */}
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 16px",background:phase.color+"15",borderBottom:"2px solid "+phase.color}}>
-        <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <span style={{fontSize:20,fontWeight:900,color:phase.color}}>{phase.icon}</span>
-          <div><div style={{fontSize:14,fontWeight:800,letterSpacing:1,color:phase.color}}>{phase.name} Phase</div><div style={{fontSize:10,color:C.mut}}>{phase.desc}</div></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px", background: phase.color + "15", borderBottom: "2px solid " + phase.color }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ fontSize: 18, fontWeight: 900, color: phase.color, fontFamily: "monospace", border: "2px solid " + phase.color, borderRadius: 6, width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center" }}>{phase.icon}</span>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: 1, color: phase.color }}>{phase.name} Phase</div>
+            <div style={{ fontSize: 10, color: C.mt }}>{phase.desc}</div>
+          </div>
         </div>
-        <div style={{textAlign:"center"}}><div style={{fontSize:22,fontWeight:900,fontFamily:"monospace",color:phase.color}}>W{cw}</div><div style={{fontSize:9,color:C.mut}}>of 10</div></div>
+        <div style={{ textAlign: "center" }}>
+          <div style={{ fontSize: 22, fontWeight: 900, fontFamily: "monospace", color: phase.color }}>W{cw}</div>
+          <div style={{ fontSize: 9, color: C.mt }}>of 10</div>
+        </div>
       </div>
 
-      {/* Nav */}
-      <div style={{display:"flex",background:C.card,borderBottom:"1px solid "+C.brd}}>
-        {[["train","TRAIN"],["daily","DAILY"],["history","HIST"],["weekly","WEEK"],["program","PLAN"],["config","⚙"]].map(([id,lbl])=>
-          <button key={id} onClick={()=>setView(id)} style={{flex:1,padding:"12px 0",background:"none",border:"none",borderBottom:view===id?"2px solid "+C.acc:"2px solid transparent",color:view===id?C.acc:C.mut,fontWeight:700,fontSize:9,letterSpacing:0.5,fontFamily:"monospace",cursor:"pointer"}}>{lbl}</button>
+      <div style={{ display: "flex", background: C.cd, borderBottom: "1px solid " + C.bd, overflowX: "auto" }}>
+        {[["am", "AM"], ["train", "TRAIN"], ["progress", "PROGRESS"], ["history", "HISTORY"], ["weekly", "WEEKLY"], ["program", "PROGRAM"], ["config", "SET"]].map(([id, lbl]) =>
+          <button key={id} onClick={() => setView(id)} style={{ flex: "0 0 auto", padding: "12px 10px", background: "none", border: "none", borderBottom: view === id ? "2px solid " + C.ac : "2px solid transparent", color: view === id ? C.ac : C.mt, fontWeight: 700, fontSize: 9, letterSpacing: 1.2, fontFamily: "monospace", cursor: "pointer", whiteSpace: "nowrap" }}>{lbl}</button>
         )}
       </div>
 
-      {/* ═══ TRAIN */}
-      {view==="train"&&<div style={{padding:"16px 14px"}}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
-          <button onClick={()=>shiftD(-1)} style={T.dateArr}>‹</button>
-          <div style={{textAlign:"center"}}><input type="date" value={selDate} onChange={e=>setSelDate(e.target.value)} style={{background:"none",border:"none",color:C.acc,fontSize:14,fontWeight:700,textAlign:"center",width:140,fontFamily:"monospace"}}/><div style={{fontSize:11,color:C.mut,marginTop:2}}>{fmtDate(selDate)}</div></div>
-          <button onClick={()=>shiftD(1)} style={T.dateArr}>›</button>
+      {/* AM ROUTINE */}
+      {view === "am" && <div style={{ padding: "16px 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+          <button onClick={() => shiftDate(-1)} style={T.arr}>&#8249;</button>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.ac, fontFamily: "monospace" }}>{fmtDate(selDate)}</div>
+          </div>
+          <button onClick={() => shiftDate(1)} style={T.arr}>&#8250;</button>
         </div>
-        <div style={{display:"flex",justifyContent:"center",gap:28,padding:"8px 0 14px"}}>
-          <div style={{textAlign:"center"}}><div style={{fontSize:30,fontWeight:900,color:C.acc,fontFamily:"monospace"}}>{tSets}</div><div style={{fontSize:9,color:C.mut,letterSpacing:2,fontWeight:700}}>SETS</div></div>
-          <div style={{width:1,height:30,background:C.brd,alignSelf:"center"}}/>
-          <div style={{textAlign:"center"}}><div style={{fontSize:30,fontWeight:900,color:C.acc,fontFamily:"monospace"}}>{tReps}</div><div style={{fontSize:9,color:C.mut,letterSpacing:2,fontWeight:700}}>REPS</div></div>
+        <div style={T.sec}>Morning Routine</div>
+        <div style={{ fontSize: 12, color: C.mt, marginBottom: 10, lineHeight: 1.5 }}>~20 min. APT + left rib flare + IT band, every day before anything else. Tap each item when done.</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+          <span style={{ fontSize: 13, fontWeight: 800, color: amDone === amList.length && amList.length > 0 ? C.gr : C.ac, fontFamily: "monospace" }}>{amDone}/{amList.length} done</span>
+          <div style={{ display: "flex", gap: 4 }}>
+            {last7.map((d, i) => <div key={i} title={d.date} style={{ width: 12, height: 12, borderRadius: "50%", background: d.done ? C.gr : C.bd, border: d.date === getToday() ? "2px solid " + C.ac : "none" }} />)}
+          </div>
         </div>
-        <div style={{display:"flex",gap:4,marginBottom:12,overflowX:"auto",paddingBottom:4}}>
-          {daysOrder.map((d,i)=>{const sh=d.replace(/Day \d+ — /,"").split("(")[0].split(":")[0].trim();
-            return <button key={d} onClick={()=>setSelDay(i)} style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"8px 6px",borderRadius:8,border:"1px solid "+(selDay===i?C.acc:C.brd),background:selDay===i?C.accD:C.card,minWidth:52,gap:2,flexShrink:0,cursor:"pointer"}}>
-              <span style={{fontSize:11,fontWeight:800,color:C.acc,fontFamily:"monospace"}}>D{i+1}</span>
-              <span style={{fontSize:7,color:C.mut,fontWeight:600,textAlign:"center",lineHeight:1.2}}>{sh}</span>
+        {amList.map((ex, ei) => {
+          const done = amData[ex.name] && amData[ex.name].length;
+          const fk = "am-" + ex.name;
+          const fo = showForm[fk];
+          const cc = CAT_COLORS[ex.cat] || CAT_COLORS.warmup;
+          return <div key={ex.name} onClick={() => toggleAm(ex.name)} style={{ background: done ? "rgba(94,201,142,0.08)" : C.cd, borderRadius: 10, border: "1px solid " + (done ? C.gr : C.bd), borderLeft: "3px solid " + (done ? C.gr : cc), padding: "12px 14px", marginBottom: 8, cursor: "pointer" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
+                <span style={{ fontSize: 18, color: done ? C.gr : C.bd, flexShrink: 0 }}>{done ? "\u2713" : "\u25CB"}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, textDecoration: done ? "none" : "none", color: done ? C.gr : C.tx }}>{ex.name}</div>
+                  <div style={{ fontSize: 11, color: C.mt, fontFamily: "monospace" }}>{ex.sets}x{ex.reps}</div>
+                </div>
+              </div>
+              {ex.form && <button onClick={(e) => { e.stopPropagation(); setShowForm(p => ({ ...p, [fk]: !p[fk] })); }} style={{ background: "none", border: "none", color: C.mt, fontSize: 11, fontWeight: 600, cursor: "pointer", flexShrink: 0 }}>{fo ? "Hide" : "How"}</button>}
+            </div>
+            {fo && <div style={{ fontSize: 12, color: "#a8a39e", lineHeight: 1.5, padding: "8px 10px", background: "rgba(212,160,74,0.07)", borderRadius: 6, marginTop: 8, borderLeft: "3px solid " + cc }}>{ex.form}</div>}
+          </div>;
+        })}
+        {amDone === amList.length && amList.length > 0 && <div style={{ textAlign: "center", marginTop: 16, padding: 16, background: "rgba(94,201,142,0.1)", border: "2px solid " + C.gr, borderRadius: 10, color: C.gr, fontWeight: 800, fontSize: 14 }}>Morning routine complete</div>}
+      </div>}
+
+      {/* TRAIN */}
+      {view === "train" && <div style={{ padding: "16px 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+          <button onClick={() => shiftDate(-1)} style={T.arr}>&#8249;</button>
+          <div style={{ textAlign: "center" }}>
+            <input type="date" value={selDate} onChange={e => setSelDate(e.target.value)} style={{ background: "none", border: "none", color: C.ac, fontSize: 14, fontWeight: 700, textAlign: "center", width: 140, fontFamily: "monospace" }} />
+            <div style={{ fontSize: 11, color: C.mt, marginTop: 2 }}>{fmtDate(selDate)}</div>
+          </div>
+          <button onClick={() => shiftDate(1)} style={T.arr}>&#8250;</button>
+        </div>
+        <div style={{ display: "flex", justifyContent: "center", gap: 28, padding: "8px 0 14px" }}>
+          <div style={{ textAlign: "center" }}><div style={{ fontSize: 30, fontWeight: 900, color: C.ac, fontFamily: "monospace" }}>{tSets}</div><div style={{ fontSize: 9, color: C.mt, letterSpacing: 2, fontWeight: 700 }}>SETS</div></div>
+          <div style={{ width: 1, height: 30, background: C.bd, alignSelf: "center" }} />
+          <div style={{ textAlign: "center" }}><div style={{ fontSize: 30, fontWeight: 900, color: C.ac, fontFamily: "monospace" }}>{tReps}</div><div style={{ fontSize: 9, color: C.mt, letterSpacing: 2, fontWeight: 700 }}>REPS</div></div>
+        </div>
+        <div style={{ display: "flex", gap: 4, marginBottom: 12, overflowX: "auto", paddingBottom: 4 }}>
+          {daysOrder.map((d, i) => {
+            const sh = d.replace(/Day \d+ — /, "").split("+")[0].split(":")[0].trim();
+            return <button key={d} onClick={() => setSelDay(i)} style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "8px 5px", borderRadius: 8, border: "1px solid " + (selDay === i ? C.ac : C.bd), background: selDay === i ? C.aD : C.cd, minWidth: 54, gap: 2, flexShrink: 0, cursor: "pointer" }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: C.ac, fontFamily: "monospace" }}>D{i + 1}</span>
+              <span style={{ fontSize: 7, color: C.mt, fontWeight: 600, textAlign: "center", lineHeight: 1.2 }}>{sh}</span>
             </button>;
           })}
         </div>
-        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-          <div style={{fontSize:11,fontWeight:800,color:C.acc,letterSpacing:1.5,textTransform:"uppercase",fontFamily:"monospace"}}>{daysOrder[selDay]}</div>
-          {locked&&<span style={{fontSize:9,fontWeight:700,color:"#5ec98e",background:"rgba(94,201,142,0.15)",padding:"3px 8px",borderRadius:4,fontFamily:"monospace"}}>✓ LOCKED</span>}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: C.ac, letterSpacing: 1.5, textTransform: "uppercase", fontFamily: "monospace" }}>{dayName}</div>
+          {locked && <span style={{ fontSize: 9, fontWeight: 700, color: C.gr, background: "rgba(94,201,142,0.15)", padding: "3px 8px", borderRadius: 4, fontFamily: "monospace" }}>LOCKED</span>}
         </div>
-        {exercises.map((ex,ei)=>{
-          if(ex.cat==="divider")return <div key={ex.name+ei} style={{display:"flex",alignItems:"center",gap:10,margin:"6px 0 2px"}}><div style={{flex:1,height:1,background:C.brd}}/><span style={{fontSize:8,fontWeight:800,letterSpacing:2,color:C.mut,fontFamily:"monospace",whiteSpace:"nowrap"}}>{ex.name.replace(/—/g,"").trim()}</span><div style={{flex:1,height:1,background:C.brd}}/></div>;
-          const rx=phaseRx(ex.sets,ex.reps,ex.cat,phase);const sets=dayData[ex.name]||[];const prev=getPrv(ex.name);const fk=selDay+"-"+ex.name;const fo=showForm[fk];const cc=CAT_COLORS[ex.cat]||CAT_COLORS.main;
-          return <div key={ex.name} style={{background:C.card,borderRadius:10,border:"1px solid "+C.brd,borderLeft:"3px solid "+cc,padding:"12px 14px",marginBottom:8,animation:"fadeIn .25s ease both",animationDelay:ei*0.03+"s"}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:4,flexWrap:"wrap",gap:6}}>
-              <div style={{display:"flex",alignItems:"center",gap:8}}>
-                <span style={{fontFamily:"monospace",fontSize:10,fontWeight:700,width:20,height:20,borderRadius:5,display:"flex",alignItems:"center",justifyContent:"center",background:cc+"22",color:cc}}>{ei+1}</span>
-                <div><span style={{fontWeight:700,fontSize:13}}>{ex.name}</span>{ex.cat!=="main"&&<span style={{display:"inline-block",fontSize:9,fontWeight:700,padding:"1px 7px",borderRadius:4,marginLeft:6,background:cc+"22",color:cc,letterSpacing:.5,textTransform:"uppercase",verticalAlign:"middle"}}>{ex.cat}</span>}</div>
+        {exercises.map((ex, ei) => {
+          if (ex.cat === "divider") return <div key={ex.name + ei} style={{ display: "flex", alignItems: "center", gap: 10, margin: "6px 0 2px" }}>
+            <div style={{ flex: 1, height: 1, background: C.bd }} />
+            <span style={{ fontSize: 8, fontWeight: 800, letterSpacing: 2, color: C.mt, fontFamily: "monospace", whiteSpace: "nowrap" }}>{ex.name.replace(/\u2014/g, "").trim()}</span>
+            <div style={{ flex: 1, height: 1, background: C.bd }} />
+          </div>;
+          const rx = phaseRx(ex.sets, ex.reps, ex.cat, phase);
+          const sets = dayData[ex.name] || [];
+          const prev = getPrev(ex.name);
+          const best = (ex.cat === "main" || ex.cat === "custom") ? prevBest(prev) : null;
+          const top = topOfRange(rx.reps);
+          const hitTop = (ex.cat === "main" || ex.cat === "custom") && prev && top > 0 && prev.filter(s => s.reps).length > 0 && prev.filter(s => s.reps).every(s => (parseInt(s.reps) || 0) >= top);
+          const fk = selDay + "-" + ex.name;
+          const fo = showForm[fk];
+          const cc = CAT_COLORS[ex.cat] || CAT_COLORS.main;
+          return <div key={ex.name} style={{ background: C.cd, borderRadius: 10, border: "1px solid " + C.bd, borderLeft: "3px solid " + cc, padding: "12px 14px", marginBottom: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4, flexWrap: "wrap", gap: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 0 }}>
+                <span style={{ fontFamily: "monospace", fontSize: 10, fontWeight: 700, width: 20, height: 20, borderRadius: 5, display: "flex", alignItems: "center", justifyContent: "center", background: cc + "22", color: cc, flexShrink: 0 }}>{ei + 1}</span>
+                <div style={{ minWidth: 0 }}>
+                  <span style={{ fontWeight: 700, fontSize: 13 }}>{ex.name}</span>
+                  {ex.cat !== "main" && <span style={{ display: "inline-block", fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 4, marginLeft: 6, background: cc + "22", color: cc, textTransform: "uppercase", verticalAlign: "middle" }}>{ex.cat}</span>}
+                </div>
               </div>
-              <div style={{display:"flex",alignItems:"center",gap:8}}>
-                <span style={{fontSize:11,fontFamily:"monospace",fontWeight:700,color:phase.color}}>{rx.sets}×{rx.reps}</span>
-                {ex.form&&<button onClick={()=>setShowForm(p=>({...p,[fk]:!p[fk]}))} style={{background:"none",border:"none",color:C.mut,fontSize:11,fontWeight:600,cursor:"pointer"}}>{fo?"▾ Form":"▸ Form"}</button>}
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                <span style={{ fontSize: 11, fontFamily: "monospace", fontWeight: 700, color: phase.color }}>{rx.sets}x{rx.reps}</span>
+                {ex.form && <button onClick={() => setShowForm(p => ({ ...p, [fk]: !p[fk] }))} style={{ background: "none", border: "none", color: C.mt, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>{fo ? "Hide" : "Form"}</button>}
+                {ex.isCustom && !locked && <button onClick={() => removeCustom(ex.name)} style={{ background: "none", border: "none", color: C.rd, fontSize: 12, cursor: "pointer" }}>&#10005;</button>}
               </div>
             </div>
-            {fo&&<div style={{fontSize:12,color:"#a8a39e",lineHeight:1.5,padding:"8px 10px",background:"rgba(212,160,74,0.07)",borderRadius:6,marginBottom:8,borderLeft:"3px solid "+cc}}>{ex.form}</div>}
-            {prev&&<div style={{fontSize:11,color:"#5ec98e",marginBottom:6,fontWeight:600}}>▸ Floor (last session): {prev.map(s=>(s.reps||"–")+"×"+(s.weight||"–")).join(", ")} · match or beat</div>}
-            {sets.map((s,si)=><div key={si} style={{display:"flex",alignItems:"center",gap:6,marginBottom:5}}>
-              <span style={{fontFamily:"monospace",fontSize:11,fontWeight:700,width:24,textAlign:"center",color:cc}}>S{si+1}</span>
-              <input type="number" placeholder="Reps" value={s.reps} min="0" onChange={e=>upd(ex.name,si,"reps",e.target.value)} disabled={locked} style={{...T.inp,...(locked?{opacity:.5}:{})}}/>
-              <span style={{color:C.mut,fontWeight:700,fontSize:13}}>×</span>
-              <input type="number" placeholder="lbs" value={s.weight} min="0" onChange={e=>upd(ex.name,si,"weight",e.target.value)} disabled={locked} style={{...T.inp,...(locked?{opacity:.5}:{})}}/>
-              {!locked&&<button onClick={()=>remS(ex.name,si)} style={{background:"none",border:"none",color:C.mut,fontSize:12,padding:"2px 6px",cursor:"pointer"}}>✕</button>}
+            {fo && <div style={{ fontSize: 12, color: "#a8a39e", lineHeight: 1.5, padding: "8px 10px", background: "rgba(212,160,74,0.07)", borderRadius: 6, marginBottom: 8, borderLeft: "3px solid " + cc }}>{ex.form}</div>}
+            {prev && <div style={{ fontSize: 11, color: C.mt, marginBottom: 2, fontStyle: "italic" }}>Last: {prev.map(s => (s.reps || "-") + "x" + (s.weight || "-") + (s.rpe ? " " + s.rpe : "")).join(", ")}</div>}
+            {hitTop && <div style={{ fontSize: 11, color: C.gr, marginBottom: 6, fontWeight: 700 }}>&#8593; Hit top of range &#8212; add weight</div>}
+            {sets.map((s, si) => {
+              const w = parseFloat(s.weight) || 0, r = parseInt(s.reps) || 0;
+              const isPR = best && r > 0 && w > 0 && (w > best.w || (w === best.w && r > best.r));
+              return <div key={si} style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 5, flexWrap: "wrap" }}>
+                <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 700, width: 22, textAlign: "center", color: cc }}>S{si + 1}</span>
+                <input type="number" placeholder="R" value={s.reps} min="0" onChange={e => updateSet(ex.name, si, "reps", e.target.value)} disabled={locked} style={{ ...T.inp, width: 52, ...(locked ? { opacity: .5 } : {}) }} />
+                <span style={{ color: C.mt, fontWeight: 700, fontSize: 12 }}>x</span>
+                <input type="number" placeholder="lbs" value={s.weight} min="0" onChange={e => updateSet(ex.name, si, "weight", e.target.value)} disabled={locked} style={{ ...T.inp, width: 56, ...(locked ? { opacity: .5 } : {}) }} />
+                {!locked && <div style={{ display: "flex", gap: 2 }}>
+                  {RPE_OPTIONS.map(rpe => <button key={rpe.short} onClick={() => updateSet(ex.name, si, "rpe", s.rpe === rpe.short ? "" : rpe.short)} style={{ background: s.rpe === rpe.short ? rpe.color + "33" : "transparent", border: "1px solid " + (s.rpe === rpe.short ? rpe.color : C.bd), color: s.rpe === rpe.short ? rpe.color : C.mt, borderRadius: 4, padding: "2px 5px", fontSize: 9, fontWeight: 700, cursor: "pointer", fontFamily: "monospace" }}>{rpe.short}</button>)}
+                </div>}
+                {locked && s.rpe && <span style={{ fontSize: 9, fontWeight: 700, color: (RPE_OPTIONS.find(rp => rp.short === s.rpe) || {}).color || C.mt, fontFamily: "monospace" }}>{s.rpe}</span>}
+                {isPR && <span style={{ fontSize: 9, fontWeight: 800, color: C.gr, fontFamily: "monospace" }}>PR</span>}
+                {!locked && <button onClick={() => removeSet(ex.name, si)} style={{ background: "none", border: "none", color: C.mt, fontSize: 11, padding: "2px 4px", cursor: "pointer", marginLeft: "auto" }}>&#10005;</button>}
+              </div>;
+            })}
+            {!locked && <button onClick={() => addSet(ex.name)} style={{ border: "none", borderRadius: 6, padding: "6px 0", fontWeight: 700, fontSize: 11, width: "100%", marginTop: 6, color: cc, background: cc + "18", cursor: "pointer" }}>+ Add Set</button>}
+          </div>;
+        })}
+        {!locked && <div style={{ background: C.cd, borderRadius: 10, border: "1px dashed " + C.pu, padding: "12px 14px", marginBottom: 8 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: C.pu, letterSpacing: 1, marginBottom: 8, fontFamily: "monospace" }}>ADD EXERCISE TO THIS DAY</div>
+          <input value={cName} onChange={e => setCName(e.target.value)} placeholder="Exercise name" style={{ width: "100%", background: C.ip, border: "1px solid " + C.bd, borderRadius: 6, color: C.tx, padding: "8px 10px", fontSize: 13, marginBottom: 6 }} />
+          <div style={{ display: "flex", gap: 6 }}>
+            <input value={cSets} onChange={e => setCSets(e.target.value)} placeholder="Sets" type="number" style={{ ...T.inp, width: 60 }} />
+            <input value={cReps} onChange={e => setCReps(e.target.value)} placeholder="Reps" style={{ ...T.inp, width: 80 }} />
+            <button onClick={addCustom} style={{ flex: 1, background: C.pu + "22", color: C.pu, border: "1px solid " + C.pu, borderRadius: 6, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>+ Add</button>
+          </div>
+        </div>}
+        {locked ? <div style={{ textAlign: "center", marginTop: 20, padding: 20, background: "rgba(94,201,142,0.1)", border: "2px solid " + C.gr, borderRadius: 10 }}>
+          <div style={{ fontSize: 32, color: C.gr }}>&#10003;</div>
+          <div style={{ fontSize: 16, fontWeight: 800, color: C.gr, marginBottom: 4 }}>Workout Completed</div>
+          <div style={{ fontSize: 12, color: C.mt, marginBottom: 12, fontFamily: "monospace" }}>{(completed[dayKey] || {}).sets} sets</div>
+          <button onClick={unlockWorkout} style={{ background: "none", border: "1px solid " + C.bd, color: C.mt, borderRadius: 6, padding: "6px 16px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Unlock to Edit</button>
+        </div> : <button onClick={completeWorkout} style={{ width: "100%", padding: 16, marginTop: 12, background: C.gr, color: "#fff", border: "none", borderRadius: 10, fontSize: 15, fontWeight: 800, letterSpacing: 1.5, textTransform: "uppercase", cursor: "pointer" }}>Complete Workout</button>}
+      </div>}
+
+      {/* PROGRESS */}
+      {view === "progress" && <div style={{ padding: "16px 14px" }}>
+        <div style={T.sec}>Compound Progression</div>
+        <div style={{ fontSize: 12, color: C.mt, marginBottom: 16, lineHeight: 1.5 }}>Top weight per session. Charts appear after 2+ logged sessions per lift.</div>
+        {compoundList.map((ex, i) => <ProgressChart key={ex} data={data} exerciseName={ex} color={["#d4a04a", "#5ec98e", "#e86060", "#70b8e0", "#e8a060", "#b58ee0", "#d4a04a", "#5ec98e", "#e86060", "#70b8e0"][i % 10]} />)}
+      </div>}
+
+      {/* HISTORY */}
+      {view === "history" && <div style={{ padding: "16px 14px" }}>
+        <div style={T.sec}>Session History</div>
+        {!allKeys.length && <div style={{ color: C.mt, fontSize: 13, textAlign: "center", padding: 40 }}>No sessions yet.</div>}
+        {allKeys.map(k => {
+          const [date, ...rest] = k.split("::"); const dl = rest.join("::");
+          const isAm = dl === AM_DAY;
+          const dd = data[k]; const ents = Object.entries(dd).filter(([, s]) => s && s.length);
+          const ts = ents.reduce((a, [, s]) => a + s.filter(x => x.reps).length, 0);
+          const tr = ents.reduce((a, [, s]) => a + s.reduce((b, x) => b + (parseInt(x.reps) || 0), 0), 0);
+          const w = weeksSinceStart(config.startDate, date); const ph = getPhase(w);
+          return <div key={k} style={T.card}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexWrap: "wrap", gap: 6 }}>
+              <div><div style={{ fontWeight: 700, fontSize: 14 }}>{fmtDate(date)}</div><div style={{ fontSize: 11, color: isAm ? C.gr : C.mt }}>{dl.replace(/Day \d+ — /, "")}</div></div>
+              {isAm ? <span style={{ padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 700, background: "rgba(94,201,142,0.15)", color: C.gr }}>{ts}/{amList.length} done</span> :
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 700, background: ph.color + "22", color: ph.color }}>{ph.name}</span>
+                <span style={T.pill}>{ts}S</span><span style={T.pill}>{tr}R</span>
+              </div>}
+            </div>
+            {!isAm && ents.map(([ex, sets]) => <div key={ex} style={{ marginBottom: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 700 }}>{ex}</span><br />
+              <span style={{ fontSize: 11, color: C.mt }}>{sets.map(s => (s.reps || "-") + "x" + (s.weight || "-") + (s.rpe ? "[" + s.rpe + "]" : "")).join("  ")}</span>
             </div>)}
-            {!locked&&<button onClick={()=>addS(ex.name)} style={{border:"none",borderRadius:6,padding:"6px 0",fontWeight:700,fontSize:11,width:"100%",marginTop:6,color:cc,background:cc+"18",cursor:"pointer"}}>+ Add Set</button>}
-          </div>;
-        })}
-        {locked?<div style={{textAlign:"center",marginTop:20,padding:20,background:"rgba(94,201,142,0.1)",border:"2px solid #5ec98e",borderRadius:10}}>
-          <div style={{fontSize:32,color:"#5ec98e"}}>✓</div><div style={{fontSize:16,fontWeight:800,color:"#5ec98e",letterSpacing:1,marginBottom:4}}>Workout Completed</div>
-          <div style={{fontSize:12,color:C.mut,marginBottom:12,fontFamily:"monospace"}}>{completed[dayKey]?.sets} sets · {completed[dayKey]?.reps} reps</div>
-          <button onClick={unlock} style={{background:"none",border:"1px solid "+C.brd,color:C.mut,borderRadius:6,padding:"6px 16px",fontSize:11,fontWeight:600,cursor:"pointer"}}>Unlock to Edit</button>
-        </div>:<button onClick={complete} style={{width:"100%",padding:16,marginTop:20,background:"#5ec98e",color:"#fff",border:"none",borderRadius:10,fontSize:15,fontWeight:800,letterSpacing:1.5,textTransform:"uppercase",cursor:"pointer"}}>✓ Complete Workout</button>}
-      </div>}
-
-      {/* ═══ DAILY */}
-      {view==="daily"&&<div style={{padding:"16px 14px"}}>
-        <div style={T.secTitle}>Daily Hip & Core Prep</div>
-        <div style={{fontSize:12,color:C.mut,lineHeight:1.6,marginBottom:14}}>Anterior pelvic tilt protocol · ~10 min · every day, training or rest. Order matters: breathe first, then correct, then strengthen.</div>
-        {DAILY_ROUTINE.map((ex,ei)=>{const cc=CAT_COLORS[ex.c==="mob"?"mobility":"core"];
-          return <div key={ex.n} style={{background:C.card,borderRadius:10,border:"1px solid "+C.brd,borderLeft:"3px solid "+cc,padding:"12px 14px",marginBottom:8}}>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
-              <span style={{fontFamily:"monospace",fontSize:11,fontWeight:700,color:cc}}>{ei+1}.</span>
-              <span style={{fontWeight:700,fontSize:13,flex:1}}>{ex.n}</span>
-              <span style={{fontFamily:"monospace",fontSize:11,fontWeight:700,color:C.acc}}>{ex.r}</span>
-            </div>
-            <div style={{fontSize:11,color:"#9a958f",lineHeight:1.5,paddingLeft:20}}>{ex.f}</div>
           </div>;
         })}
       </div>}
 
-      {/* ═══ HISTORY */}
-      {view==="history"&&<div style={{padding:"16px 14px"}}>
-        <div style={T.secTitle}>Session History</div>
-        {!allKeys.length&&<div style={{color:C.mut,fontSize:13,textAlign:"center",padding:40}}>No sessions logged yet.</div>}
-        {allKeys.map(k=>{const[date,...rest]=k.split("::");const dl=rest.join("::");const dd=data[k];const ents=Object.entries(dd).filter(([,s])=>s&&s.length);const ts=ents.reduce((a,[,s])=>a+s.filter(x=>x.reps).length,0);const tr=ents.reduce((a,[,s])=>a+s.reduce((b,x)=>b+(parseInt(x.reps)||0),0),0);const w=weeksSinceStart(config.startDate,date);const ph=getPhase(w);
-          return <div key={k} style={{background:C.card,borderRadius:10,border:"1px solid "+C.brd,padding:"12px 14px",marginBottom:10}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8,flexWrap:"wrap",gap:6}}>
-              <div><div style={{fontWeight:700,fontSize:14}}>{fmtDate(date)}</div><div style={{fontSize:11,color:C.mut}}>{dl.replace(/Day \d+ — /,"")}</div></div>
-              <div style={{display:"flex",alignItems:"center",gap:8}}>
-                <span style={{padding:"2px 8px",borderRadius:4,fontSize:10,fontWeight:700,background:ph.color+"22",color:ph.color}}>{ph.icon} {ph.name}</span>
-                <span style={{...T.pill}}>{ts}S</span><span style={{...T.pill}}>{tr}R</span>
+      {/* WEEKLY */}
+      {view === "weekly" && <div style={{ padding: "16px 14px" }}>
+        <div style={T.sec}>Week-over-Week</div>
+        {!sortedWeeks.length && <div style={{ color: C.mt, fontSize: 13, textAlign: "center", padding: 40 }}>No data yet.</div>}
+        {sortedWeeks.map((wk, wi) => {
+          const wd = weekMap[wk]; const pv = sortedWeeks[wi + 1] ? weekMap[sortedWeeks[wi + 1]] : null;
+          const dS = pv ? wd.tS - pv.tS : null; const dR = pv ? wd.tR - pv.tR : null;
+          const op = expWeeks[wk];
+          return <div key={wk} style={{ background: C.cd, borderRadius: 10, border: "1px solid " + C.bd, marginBottom: 10, overflow: "hidden" }}>
+            <div onClick={() => setExpWeeks(p => ({ ...p, [wk]: !p[wk] }))} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 14px", cursor: "pointer" }}>
+              <div><div style={{ fontWeight: 700, fontSize: 14, fontFamily: "monospace" }}>{wk}</div><div style={{ fontSize: 11, color: C.mt }}>{wd.days.size} day{wd.days.size !== 1 ? "s" : ""}</div></div>
+              <div style={{ display: "flex", gap: 18 }}>
+                <div style={{ textAlign: "center" }}><div style={{ fontSize: 17, fontWeight: 800, color: C.ac, fontFamily: "monospace" }}>{wd.tS}</div><div style={{ fontSize: 9, color: C.mt }}>SETS</div>{dS !== null && <div style={{ fontSize: 10, fontWeight: 700, fontFamily: "monospace", color: dS >= 0 ? C.gr : C.rd }}>{dS >= 0 ? "+" : ""}{dS}</div>}</div>
+                <div style={{ textAlign: "center" }}><div style={{ fontSize: 17, fontWeight: 800, color: C.ac, fontFamily: "monospace" }}>{wd.tR}</div><div style={{ fontSize: 9, color: C.mt }}>REPS</div>{dR !== null && <div style={{ fontSize: 10, fontWeight: 700, fontFamily: "monospace", color: dR >= 0 ? C.gr : C.rd }}>{dR >= 0 ? "+" : ""}{dR}</div>}</div>
               </div>
             </div>
-            {ents.map(([ex,sets])=><div key={ex} style={{marginBottom:4}}><span style={{fontSize:12,fontWeight:700}}>{ex}</span><br/><span style={{fontSize:11,color:C.mut}}>{sets.map(s=>(s.reps||"–")+"×"+(s.weight||"–")).join("  ·  ")}</span></div>)}
+            {op && <div style={{ padding: "0 14px 12px", borderTop: "1px solid " + C.bd }}>
+              {wd.entries.sort().map(k => {
+                const [d, ...r] = k.split("::"); const dd2 = data[k]; const ents = Object.entries(dd2).filter(([, s]) => s && s.length);
+                return <div key={k} style={{ padding: "8px 0", borderBottom: "1px solid " + C.bd }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: C.ac }}>{fmtDate(d)}</span>
+                    <span style={{ fontSize: 11, color: C.mt }}>{r.join("::").replace(/Day \d+ — /, "").split("+")[0]}</span>
+                  </div>
+                  {ents.map(([ex, sets]) => <div key={ex} style={{ fontSize: 12, marginTop: 2 }}>
+                    <span style={{ color: "#aaa" }}>{ex}: </span>
+                    <span style={{ fontSize: 11, color: "#777" }}>{sets.map(s => (s.reps || "-") + "x" + (s.weight || "-")).join(", ")}</span>
+                  </div>)}
+                </div>;
+              })}
+            </div>}
           </div>;
         })}
       </div>}
 
-      {/* ═══ WEEKLY */}
-      {view==="weekly"&&<div style={{padding:"16px 14px"}}>
-        <div style={T.secTitle}>Week-over-Week</div>
-        {!sWeeks.length&&<div style={{color:C.mut,fontSize:13,textAlign:"center",padding:40}}>No data yet.</div>}
-        {sWeeks.map((wk,wi)=>{const wd=wkMap[wk];const pv=sWeeks[wi+1]?wkMap[sWeeks[wi+1]]:null;const dS=pv?wd.tS-pv.tS:null;const dR=pv?wd.tR-pv.tR:null;const op=expWeeks[wk];
-          return <div key={wk} style={{background:C.card,borderRadius:10,border:"1px solid "+C.brd,marginBottom:10,overflow:"hidden"}}>
-            <div onClick={()=>setExpWeeks(p=>({...p,[wk]:!p[wk]}))} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 14px",cursor:"pointer"}}>
-              <div><div style={{fontWeight:700,fontSize:14,fontFamily:"monospace"}}>{wk}</div><div style={{fontSize:11,color:C.mut}}>{wd.days.size} day{wd.days.size!==1?"s":""}</div></div>
-              <div style={{display:"flex",gap:18}}>
-                <div style={{textAlign:"center"}}><div style={{fontSize:17,fontWeight:800,color:C.acc,fontFamily:"monospace"}}>{wd.tS}</div><div style={{fontSize:9,color:C.mut,letterSpacing:1.5}}>SETS</div>{dS!==null&&<div style={{fontSize:10,fontWeight:700,fontFamily:"monospace",color:dS>=0?"#5ec98e":"#e86060"}}>{dS>=0?"+":""}{dS}</div>}</div>
-                <div style={{textAlign:"center"}}><div style={{fontSize:17,fontWeight:800,color:C.acc,fontFamily:"monospace"}}>{wd.tR}</div><div style={{fontSize:9,color:C.mut,letterSpacing:1.5}}>REPS</div>{dR!==null&&<div style={{fontSize:10,fontWeight:700,fontFamily:"monospace",color:dR>=0?"#5ec98e":"#e86060"}}>{dR>=0?"+":""}{dR}</div>}</div>
-              </div>
-              <span style={{color:"#666",fontSize:14}}>{op?"▾":"▸"}</span>
+      {/* PROGRAM */}
+      {view === "program" && <div style={{ padding: "16px 14px" }}>
+        <div style={T.sec}>{program.name}</div>
+        <div style={{ fontSize: 12, color: C.mt, lineHeight: 1.6, marginBottom: 12 }}>{program.desc}</div>
+        <div style={{ display: "flex", gap: 4, marginBottom: 14 }}>
+          {PHASES.map(p => <div key={p.name} style={{ padding: "8px 6px", borderRadius: 6, border: "2px solid " + (p.name === phase.name ? p.color : "transparent"), background: p.color + "15", textAlign: "center", flex: p.weeks.length, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+            <span style={{ fontSize: 10, fontWeight: 800, color: p.color }}>{p.name}</span>
+            <span style={{ fontSize: 9, color: C.mt }}>W{p.weeks[0]}-{p.weeks[p.weeks.length - 1]}</span>
+          </div>)}
+        </div>
+        <div style={{ ...T.card, padding: 14, borderColor: "#e8a06044" }}>
+          <div style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 700, color: "#e8a060", letterSpacing: 1, marginBottom: 10, textTransform: "uppercase" }}>AM Routine (daily, ~20 min)</div>
+          {amList.map((ex, ei) => <div key={ex.name} style={{ marginBottom: 6, paddingLeft: 8, borderLeft: "3px solid " + (CAT_COLORS[ex.cat] || "#e8a060") }}>
+            <div style={{ display: "flex", gap: 8 }}>
+              <span style={{ fontWeight: 700, fontSize: 12, flex: 1 }}>{ex.name}</span>
+              <span style={{ fontFamily: "monospace", fontSize: 11, color: C.mt }}>{ex.sets}x{ex.reps}</span>
             </div>
-            {op&&<div style={{padding:"0 14px 12px",borderTop:"1px solid "+C.brd}}>{wd.entries.sort().map(k=>{const[d,...r]=k.split("::");const dd=data[k];const ents=Object.entries(dd).filter(([,s])=>s&&s.length);
-              return <div key={k} style={{padding:"8px 0",borderBottom:"1px solid "+C.brd}}>
-                <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}><span style={{fontSize:12,fontWeight:700,color:C.acc}}>{fmtDate(d)}</span><span style={{fontSize:11,color:C.mut}}>{r.join("::").replace(/Day \d+ — /,"").split("(")[0]}</span></div>
-                {ents.map(([ex,sets])=><div key={ex} style={{fontSize:12,marginTop:2}}><span style={{color:"#aaa"}}>{ex}:</span> <span style={{fontSize:11,color:"#777"}}>{sets.map(s=>(s.reps||"–")+"×"+(s.weight||"–")).join(", ")}</span></div>)}
-              </div>;})}</div>}
-          </div>;
-        })}
-      </div>}
-
-      {/* ═══ PROGRAM */}
-      {view==="program"&&<div style={{padding:"16px 14px"}}>
-        <div style={T.secTitle}>{program.name||"Your Program"}</div>
-        <div style={{fontSize:12,color:C.mut,lineHeight:1.6,marginBottom:12}}>{program.desc}</div>
-        <div style={{display:"flex",gap:4,marginBottom:14}}>{PHASES.map(p=><div key={p.name} style={{padding:"8px 6px",borderRadius:6,border:"2px solid "+(p.name===phase.name?p.color:"transparent"),background:p.color+"15",textAlign:"center",flex:p.weeks.length,display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
-          <span style={{fontSize:14,color:p.color}}>{p.icon}</span><span style={{fontSize:10,fontWeight:800,color:p.color}}>{p.name}</span><span style={{fontSize:9,color:C.mut}}>W{p.weeks[0]}-{p.weeks[p.weeks.length-1]}</span>
-        </div>)}</div>
-        {daysOrder.map(day=><div key={day} style={{background:C.card,borderRadius:10,border:"1px solid "+C.brd,padding:14,marginBottom:12}}>
-          <div style={{fontFamily:"monospace",fontSize:11,fontWeight:700,color:C.acc,letterSpacing:1,marginBottom:10,textTransform:"uppercase"}}>{day}</div>
-          {program.days[day].map((ex,ei)=>{
-            if(ex.cat==="divider") return <div key={ex.name+ei} style={{display:"flex",alignItems:"center",gap:10,margin:"10px 0 6px"}}><div style={{flex:1,height:1,background:C.brd}}/><span style={{fontSize:10,fontWeight:800,letterSpacing:2,color:C.mut,fontFamily:"monospace"}}>{ex.name.replace(/—/g,"").trim()}</span><div style={{flex:1,height:1,background:C.brd}}/></div>;
-            const cc=CAT_COLORS[ex.cat]||CAT_COLORS.main;const rx=phaseRx(ex.sets,ex.reps,ex.cat,phase);
-            return <div key={ex.name} style={{marginBottom:8,paddingBottom:8,paddingLeft:8,borderBottom:"1px solid "+C.brd,borderLeft:"3px solid "+cc}}>
-              <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:3}}>
-                <span style={{fontFamily:"monospace",fontSize:12,fontWeight:700,color:cc}}>{ei+1}.</span>
-                <span style={{fontWeight:700,fontSize:13,flex:1}}>{ex.name}</span>
-                <span style={{fontFamily:"monospace",fontSize:11,fontWeight:700,color:phase.color}}>{rx.sets}×{rx.reps}</span>
+          </div>)}
+        </div>
+        {daysOrder.map(day => <div key={day} style={{ ...T.card, padding: 14 }}>
+          <div style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 700, color: C.ac, letterSpacing: 1, marginBottom: 10, textTransform: "uppercase" }}>{day}</div>
+          {[...program.days[day], ...((custom[day] || []).map(e => ({ ...e, cat: "custom" })))].map((ex, ei) => {
+            if (ex.cat === "divider") return <div key={ex.name + ei} style={{ display: "flex", alignItems: "center", gap: 10, margin: "10px 0 6px" }}>
+              <div style={{ flex: 1, height: 1, background: C.bd }} />
+              <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: 2, color: C.mt, fontFamily: "monospace" }}>{ex.name.replace(/\u2014/g, "").trim()}</span>
+              <div style={{ flex: 1, height: 1, background: C.bd }} />
+            </div>;
+            const cc = CAT_COLORS[ex.cat] || CAT_COLORS.main;
+            const rx = phaseRx(ex.sets, ex.reps, ex.cat, phase);
+            return <div key={ex.name} style={{ marginBottom: 8, paddingBottom: 8, paddingLeft: 8, borderBottom: "1px solid " + C.bd, borderLeft: "3px solid " + cc }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
+                <span style={{ fontFamily: "monospace", fontSize: 12, fontWeight: 700, color: cc }}>{ei + 1}.</span>
+                <span style={{ fontWeight: 700, fontSize: 13, flex: 1 }}>{ex.name}</span>
+                <span style={{ fontFamily: "monospace", fontSize: 11, fontWeight: 700, color: phase.color }}>{rx.sets}x{rx.reps}</span>
               </div>
-              {ex.form&&<div style={{fontSize:11,color:"#9a958f",lineHeight:1.5,paddingLeft:20}}>{ex.form}</div>}
+              {ex.form && <div style={{ fontSize: 11, color: "#9a958f", lineHeight: 1.5, paddingLeft: 20 }}>{ex.form}</div>}
             </div>;
           })}
         </div>)}
       </div>}
 
-      {/* ═══ SETTINGS */}
-      {view==="config"&&<div style={{padding:"16px 14px"}}>
-        <div style={T.secTitle}>Settings</div>
-        <div style={{...T.card,borderColor:"#5ec98e33"}}><div style={{display:"flex",alignItems:"center",gap:8}}><span>🟢</span><span style={{fontWeight:700}}>Storage: IndexedDB (auto-saving)</span></div></div>
-        <div style={T.card}><div style={{fontWeight:700,marginBottom:4}}>Export</div><div style={{fontSize:11,color:C.mut}}>{Object.keys(data).length} sessions · {Object.keys(completed).length} completed</div><button onClick={exportD} style={{...T.expBtn,marginTop:10}}>📋 Export to Clipboard</button></div>
-        <div style={T.card}><div style={{fontWeight:700,marginBottom:4}}>Import</div><textarea value={importText} onChange={e=>setImportText(e.target.value)} placeholder="Paste data..." style={T.impArea}/><button onClick={()=>importD(importText)} disabled={!importText.trim()} style={{...T.expBtn,marginTop:6,opacity:importText.trim()?1:.4}}>📥 Import</button></div>
-        <div style={T.card}><div style={{fontWeight:700,marginBottom:4}}>Start Date</div><input type="date" value={config.startDate} onChange={e=>setConfig(c=>({...c,startDate:e.target.value}))} style={{width:"100%",background:C.inp,border:"1px solid "+C.brd,borderRadius:8,padding:"10px 14px",color:C.acc,fontSize:14,fontWeight:700,fontFamily:"monospace"}}/><div style={{marginTop:8,fontSize:12,color:C.mut}}>Current: <span style={{fontWeight:700,color:phase.color}}>{phase.icon} {phase.name} — W{cw}/10</span></div><button onClick={()=>{if(confirm("Reset periodization to Week 1? Sets your start date to today. Your logged history stays intact.")){setConfig(c=>({...c,startDate:getToday()}));flash("Reset to Week 1");}}} style={{...T.expBtn,marginTop:10}}>↺ Reset to Week 1</button></div>
-        <div style={T.card}><div style={{fontWeight:700,marginBottom:4}}>Program</div><div style={{fontSize:11,color:C.mut,marginBottom:8}}>{program.name} — {daysOrder.length} days</div><button onClick={async()=>{if(confirm("Switch program? This reloads the latest program template. Your logged data stays intact.")){setProgram(null);await dbSet("program",null);setScreen("landing");}}} style={T.expBtn}>Reload / Switch Program</button></div>
-        <div style={{...T.card,borderColor:"#e8606033"}}><div style={{fontWeight:700,color:"#e86060",marginBottom:4}}>Danger Zone</div><button onClick={()=>{if(confirm("Reset ALL data?")){setData({});setCompleted({});dbSet("data",{});dbSet("completed",{});flash("Cleared");}}} style={{background:"none",border:"1px solid #e86060",color:"#e86060",borderRadius:8,padding:"10px 24px",fontWeight:700,fontSize:12,cursor:"pointer"}}>Reset All Data</button></div>
+      {/* SETTINGS */}
+      {view === "config" && <div style={{ padding: "16px 14px" }}>
+        <div style={T.sec}>Settings</div>
+        <div style={{ ...T.card, borderColor: "#5ec98e33" }}><div style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ color: C.gr }}>&#9679;</span><span style={{ fontWeight: 700 }}>Storage: IndexedDB (auto-saving)</span></div></div>
+        <div style={T.card}><div style={{ fontWeight: 700, marginBottom: 4 }}>Export</div><div style={{ fontSize: 11, color: C.mt }}>{Object.keys(data).length} sessions</div><button onClick={exportData} style={{ ...T.exp, marginTop: 10 }}>Export to Clipboard</button></div>
+        <div style={T.card}><div style={{ fontWeight: 700, marginBottom: 4 }}>Import</div><textarea value={importText} onChange={e => setImportText(e.target.value)} placeholder="Paste data..." style={{ width: "100%", minHeight: 70, background: C.ip, border: "1px solid " + C.bd, borderRadius: 8, color: C.tx, padding: 10, fontSize: 11, marginTop: 8, resize: "vertical" }} /><button onClick={() => importData(importText)} disabled={!importText.trim()} style={{ ...T.exp, marginTop: 6, opacity: importText.trim() ? 1 : .4 }}>Import</button></div>
+        <div style={T.card}><div style={{ fontWeight: 700, marginBottom: 4 }}>Start Date</div><input type="date" value={config.startDate} onChange={e => setConfig(c => ({ ...c, startDate: e.target.value }))} style={{ width: "100%", background: C.ip, border: "1px solid " + C.bd, borderRadius: 8, padding: "10px 14px", color: C.ac, fontSize: 14, fontWeight: 700, fontFamily: "monospace" }} /><div style={{ marginTop: 8, fontSize: 12, color: C.mt }}>Current: <span style={{ fontWeight: 700, color: phase.color }}>{phase.name} W{cw}/10</span></div></div>
+        <div style={T.card}><div style={{ fontWeight: 700, marginBottom: 4 }}>Program</div><div style={{ fontSize: 11, color: C.mt, marginBottom: 8 }}>{program.name} v6</div><button onClick={async () => { if (confirm("Switch program?")) { setProgram(null); await dbSet("program", null); setScreen("landing"); } }} style={T.exp}>Switch Program</button></div>
+        <div style={{ ...T.card, borderColor: "#e8606033" }}><div style={{ fontWeight: 700, color: C.rd, marginBottom: 4 }}>Danger Zone</div><button onClick={() => { if (confirm("Reset ALL data?")) { setData({}); setCompleted({}); setCustom({}); dbSet("data", {}); dbSet("completed", {}); dbSet("custom", {}); flash("Cleared"); } }} style={{ background: "none", border: "1px solid " + C.rd, color: C.rd, borderRadius: 8, padding: "10px 24px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Reset All Data</button></div>
+      </div>}
+
+      {/* REST TIMER */}
+      {view === "train" && <div style={{ position: "fixed", bottom: "calc(16px + env(safe-area-inset-bottom,0px))", right: 16, zIndex: 200, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+        {timerOpen && !timerEnd && <div style={{ display: "flex", gap: 6, background: C.cd, border: "1px solid " + C.bd, borderRadius: 10, padding: 8 }}>
+          {[[90, "1:30"], [120, "2:00"], [180, "3:00"]].map(([s, l]) =>
+            <button key={s} onClick={() => startTimer(s)} style={{ background: C.aD, color: C.ac, border: "1px solid " + C.ac, borderRadius: 8, padding: "8px 14px", fontWeight: 700, fontSize: 13, fontFamily: "monospace", cursor: "pointer" }}>{l}</button>
+          )}
+        </div>}
+        {timerEnd ? (
+          <button onClick={() => { setTimerEnd(null); setTimerOpen(false); }} style={{ background: timerDone ? C.gr : C.cd, border: "2px solid " + (timerDone ? C.gr : C.ac), borderRadius: 12, padding: "12px 20px", fontWeight: 800, fontSize: 18, fontFamily: "monospace", color: timerDone ? "#fff" : C.ac, cursor: "pointer", animation: timerDone ? "pulse 1s ease infinite" : "none" }}>
+            {timerDone ? "DONE" : fmtTimer(timerLeft)}
+          </button>
+        ) : (
+          <button onClick={() => setTimerOpen(o => !o)} style={{ background: C.cd, border: "1px solid " + C.ac, borderRadius: "50%", width: 52, height: 52, fontSize: 22, color: C.ac, cursor: "pointer", boxShadow: "0 4px 12px rgba(0,0,0,0.4)" }}>&#9201;</button>
+        )}
       </div>}
     </div>
   );
 }
 
-const C2={bg:"#171a1f",card:"#1e2228",brd:"#2d333b",acc:"#d4a04a",accD:"rgba(212,160,74,0.14)",txt:"#ecede8",mut:"#8b8880",inp:"#252a31"};
-const T = {
-  toast:{position:"fixed",top:16,left:"50%",transform:"translateX(-50%)",background:C2.acc,color:"#111",padding:"8px 24px",borderRadius:8,fontWeight:700,fontSize:13,zIndex:999,letterSpacing:.5},
-  dateArr:{background:C2.card,border:"1px solid "+C2.brd,color:C2.txt,width:36,height:36,borderRadius:8,fontSize:20,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"},
-  inp:{background:C2.inp,border:"1px solid "+C2.brd,borderRadius:6,color:C2.txt,padding:"7px 8px",fontSize:14,fontWeight:600,width:68,textAlign:"center",outline:"none",fontFamily:"monospace"},
-  secTitle:{fontFamily:"monospace",fontSize:12,fontWeight:700,letterSpacing:2.5,color:C2.acc,marginBottom:14,textTransform:"uppercase"},
-  pill:{background:C2.accD,color:C2.acc,padding:"2px 9px",borderRadius:4,fontSize:11,fontWeight:700,fontFamily:"monospace"},
-  card:{background:C2.card,borderRadius:10,border:"1px solid "+C2.brd,padding:16,marginBottom:12},
-  expBtn:{width:"100%",padding:12,background:C2.accD,color:C2.acc,border:"1px solid "+C2.acc,borderRadius:8,fontWeight:700,fontSize:13,cursor:"pointer"},
-  impArea:{width:"100%",minHeight:70,background:C2.inp,border:"1px solid "+C2.brd,borderRadius:8,color:C2.txt,padding:10,fontSize:11,fontFamily:"monospace",marginTop:8,resize:"vertical",outline:"none"},
-};
-
 ReactDOM.render(<App />, document.getElementById("root"));
+
 </script>
 </body>
 </html>
