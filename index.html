@@ -745,12 +745,13 @@ function App() {
   const [imp, setImp] = useState("");
   const [chartEx, setChartEx] = useState("g_incdb");
   const [tEnd, setTEnd] = useState(null); const [tOpen, setTOpen] = useState(false); const [now, setNow] = useState(Date.now());
+  const [wt, setWt] = useState({});
   const loaded = useRef(false); const tr = useRef();
 
   useEffect(() => { (async () => {
     try {
-      const [p, l, d, nd, ci, lv, st] = await Promise.all(["program", "logs", "done", "nextday", "checkins", "levels", "settings"].map(dbGet));
-      if (l) setLogs(l); if (d) setDone(d); if (nd) setNextday(nd); if (ci) setCheckins(ci); if (lv) setLevels(lv); if (st) setSettings((s) => ({ ...s, ...st }));
+      const [p, l, d, nd, ci, lv, st, wtd] = await Promise.all(["program", "logs", "done", "nextday", "checkins", "levels", "settings", "wtimer"].map(dbGet));
+      if (l) setLogs(l); if (d) setDone(d); if (nd) setNextday(nd); if (ci) setCheckins(ci); if (lv) setLevels(lv); if (st) setSettings((s) => ({ ...s, ...st })); if (wtd) setWt(wtd);
       if (p && p.rev >= REV) { setProg(p); setScreen("main"); } else if (p) { setProg(PROGRAM); await dbSet("program", PROGRAM); setScreen("main"); } else setScreen("landing");
     } catch (e) { console.error(e); setScreen("landing"); }
     setTimeout(() => { loaded.current = true; }, 0);
@@ -769,13 +770,26 @@ function App() {
   const tDone = !!tEnd && tLeft === 0;
   useEffect(() => { if (tDone && navigator.vibrate) navigator.vibrate([200, 100, 200]); }, [tDone]);
 
+  // ── Workout timer: saved on every tap, so a locked phone or closed app never loses it ──
+  const saveWt = (next) => { setWt(next); dbSet("wtimer", next).catch(() => {}); };
+  const wtCur = (k) => wt[k] || { acc: 0, run: null, startedAt: null };
+  const wtElapsed = (t) => (t.acc || 0) + (t.run ? Math.max(0, now - t.run) : 0);
+  const wtAnyRunning = Object.values(wt).some((t) => t && t.run);
+  useEffect(() => { if (!wtAnyRunning) return; setNow(Date.now()); const iv = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(iv); }, [wtAnyRunning]);
+  useEffect(() => { const f = () => setNow(Date.now()); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
+  const wtStart = (k) => { const t = wtCur(k), n = Date.now(); saveWt({ ...wt, [k]: { acc: t.acc || 0, run: n, startedAt: t.startedAt || n } }); setNow(n); };
+  const wtPause = (k) => { const t = wtCur(k); if (!t.run) return; const n = Date.now(); saveWt({ ...wt, [k]: { ...t, acc: (t.acc || 0) + (n - t.run), run: null } }); setNow(n); };
+  const wtReset = (k) => { if (!confirm("Reset the workout timer for this session?")) return; const nx = { ...wt }; delete nx[k]; saveWt(nx); };
+  const fmtDur = (ms) => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h + ":" + pad2(m) + ":" + pad2(s % 60); };
+  const fmtMin = (ms) => { const m = Math.round(ms / 60000); if (m < 1) return "<1m"; return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; };
+
   const flash = (m) => { setToast(m); clearTimeout(tr.current); tr.current = setTimeout(() => setToast(null), 2200); };
   const toggleOpen = (k) => setOpenK((p) => ({ ...p, [k]: !p[k] }));
 
   const start = async () => { setProg(PROGRAM); await dbSet("program", PROGRAM); await dbSet("settings", settings); setScreen("main"); flash("The Rebuild loaded"); };
 
   // ── import / export ──
-  const payload = () => JSON.stringify({ app: "IronLogV2", rev: REV, at: new Date().toISOString(), logs, done, nextday, checkins, levels, settings });
+  const payload = () => JSON.stringify({ app: "IronLogV2", rev: REV, at: new Date().toISOString(), logs, done, nextday, checkins, levels, settings, wtimer: wt });
   const expo = async () => {
     const s = payload();
     try { await navigator.clipboard.writeText(s); flash("Backup copied to clipboard"); } catch (e) { flash("Clipboard blocked — use Download"); }
@@ -788,7 +802,7 @@ function App() {
     try {
       const p = JSON.parse(raw.trim());
       if (p.app !== "IronLogV2") { flash("That's not a v2 backup"); return; }
-      setLogs(p.logs || {}); setDone(p.done || {}); setNextday(p.nextday || {}); setCheckins(p.checkins || {}); setLevels(p.levels || {}); if (p.settings) setSettings(p.settings);
+      setLogs(p.logs || {}); setDone(p.done || {}); setNextday(p.nextday || {}); setCheckins(p.checkins || {}); setLevels(p.levels || {}); if (p.settings) setSettings(p.settings); if (p.wtimer) { setWt(p.wtimer); dbSet("wtimer", p.wtimer).catch(() => {}); }
       if (!prog) { setProg(PROGRAM); await dbSet("program", PROGRAM); }
       loaded.current = true; setScreen("main"); setImp(""); flash("Imported");
     } catch (e) { flash("Couldn't read that backup"); }
@@ -860,8 +874,10 @@ function App() {
     if (!n) { flash("Log something first"); return; }
     let flags = 0;
     Object.values(sess).forEach((e) => (e.sets || []).forEach((s) => { if (s && (s.st === "Y" || s.st === "R")) flags++; }));
-    setDone((p) => ({ ...p, [key]: { at: new Date().toISOString(), kind, n, flags } }));
-    flash("Logged. Tomorrow morning: next-day check.");
+    const tc = wtCur(key), n0 = Date.now(), dur = (tc.acc || 0) + (tc.run ? n0 - tc.run : 0);
+    if (tc.run) saveWt({ ...wt, [key]: { ...tc, acc: dur, run: null } });
+    setDone((p) => ({ ...p, [key]: { at: new Date().toISOString(), kind, n, flags, ...(dur > 0 ? { dur } : {}) } }));
+    flash(dur > 0 ? "Logged in " + fmtMin(dur) + ". Tomorrow morning: next-day check." : "Logged. Tomorrow morning: next-day check.");
   };
   const unlock = (key) => { if (confirm("Unlock this session for editing?")) setDone((p) => { const n = { ...p }; delete n[key]; return n; }); };
 
@@ -935,6 +951,29 @@ function App() {
           </div>
         ) : <ReadyBadge compact />}
         {!blockGym && R.st !== "er" && <>
+          {(() => {
+            const t = wtCur(key), el = wtElapsed(t), running = !!t.run, started = !!t.startedAt;
+            const shown = locked && done[key] && done[key].dur ? done[key].dur : el;
+            const other = Object.entries(wt).find(([k2, t2]) => t2 && t2.run && k2 !== key);
+            return (
+              <div style={{ ...S.card, borderColor: running ? C.gr : C.bd, background: running ? "rgba(94,201,142,0.07)" : C.cd }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <div>
+                    <div style={{ fontFamily: MONO, fontSize: 10, fontWeight: 800, letterSpacing: 2, color: running ? C.gr : C.mt }}>{running ? "WORKOUT RUNNING" : started ? (locked ? "WORKOUT TIME" : "PAUSED") : "WORKOUT TIMER"}</div>
+                    <div style={{ fontFamily: MONO, fontSize: 32, fontWeight: 900, lineHeight: 1.15, color: running ? C.gr : started ? C.ac : C.mt, animation: !running && started && !locked ? "pulse 2s ease infinite" : "none" }}>{fmtDur(shown)}</div>
+                    {started && <div style={S.small}>{"Started " + new Date(t.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>}
+                  </div>
+                  {!locked && <div style={{ display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
+                    {!running && <button onClick={() => wtStart(key)} style={{ ...S.btn, background: C.gr, color: "#111", border: "none", padding: "11px 18px", letterSpacing: 1 }}>{started ? "RESUME" : "START"}</button>}
+                    {running && <button onClick={() => wtPause(key)} style={{ ...S.btn, padding: "11px 18px", letterSpacing: 1 }}>PAUSE</button>}
+                    {started && <button onClick={() => wtReset(key)} style={{ ...S.ghost, padding: "5px 10px", fontSize: 11 }}>Reset</button>}
+                  </div>}
+                </div>
+                {!locked && started && <div style={{ ...S.small, marginTop: 8 }}>Finish session stops the clock and saves the time.</div>}
+                {other && <div style={{ fontSize: 12, color: C.yl, fontWeight: 700, marginTop: 8 }}>{"Heads up: a timer is still running on " + other[0].split("::")[1] + " (" + fmtD(other[0].split("::")[0]) + ")."}</div>}
+              </div>
+            );
+          })()}
           <div style={{ display: "flex", justifyContent: "center", gap: 26, padding: "4px 0 12px" }}>
             <div style={{ textAlign: "center" }}><div style={{ fontSize: 28, fontWeight: 900, color: C.ac, fontFamily: MONO }}>{nSets}</div><div style={{ fontSize: 10, color: C.mt, fontFamily: MONO, letterSpacing: 1.5 }}>SETS</div></div>
             <div style={{ textAlign: "center" }}><div style={{ fontSize: 28, fontWeight: 900, color: nFlags ? C.yl : C.gr, fontFamily: MONO }}>{nFlags}</div><div style={{ fontSize: 10, color: C.mt, fontFamily: MONO, letterSpacing: 1.5 }}>FLAGGED</div></div>
@@ -966,7 +1005,7 @@ function App() {
           })}
           {locked ? (
             <div style={{ textAlign: "center", padding: 14, background: "rgba(94,201,142,0.08)", border: "1px solid rgba(94,201,142,0.35)", borderRadius: 10 }}>
-              <div style={{ color: C.gr, fontWeight: 800 }}>Session logged</div>
+              <div style={{ color: C.gr, fontWeight: 800 }}>{"Session logged" + (done[key] && done[key].dur ? " · " + fmtMin(done[key].dur) : "")}</div>
               <div style={S.small}>The real grade comes tomorrow morning.</div>
               <button onClick={() => unlock(key)} style={{ ...S.ghost, marginTop: 8 }}>Unlock</button>
             </div>
@@ -1027,11 +1066,12 @@ function App() {
   const weekly = {};
   Object.keys(done).forEach((k) => {
     const w = weekStart(k.split("::")[0]);
-    if (!weekly[w]) weekly[w] = { gym: 0, home: 0, morning: 0, worse: 0, pain: [] };
+    if (!weekly[w]) weekly[w] = { gym: 0, home: 0, morning: 0, worse: 0, pain: [], dur: [] };
     const kd = done[k].kind; weekly[w][kd] = (weekly[w][kd] || 0) + 1;
     if (nextday[k] === "worse") weekly[w].worse++;
+    if (done[k].kind === "gym" && done[k].dur) weekly[w].dur.push(done[k].dur);
   });
-  Object.keys(checkins).forEach((d) => { const w = weekStart(d); if (!weekly[w]) weekly[w] = { gym: 0, home: 0, morning: 0, worse: 0, pain: [] }; weekly[w].pain.push(checkins[d].pain); });
+  Object.keys(checkins).forEach((d) => { const w = weekStart(d); if (!weekly[w]) weekly[w] = { gym: 0, home: 0, morning: 0, worse: 0, pain: [], dur: [] }; weekly[w].pain.push(checkins[d].pain); });
   const weekKeys = Object.keys(weekly).sort().reverse().slice(0, 8);
 
   const TABS = [["today", "TODAY"], ["gym", "GYM"], ["home", "HOME"], ["progress", "PROGRESS"], ["plan", "PLAN"], ["set", "SET"]];
@@ -1147,7 +1187,7 @@ function App() {
               return (
                 <div key={w} style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1fr 1fr", gap: 4, padding: "8px 0", borderTop: "1px solid " + C.bd, fontFamily: MONO, fontSize: 12, alignItems: "center" }}>
                   <span style={{ color: C.tx }}>{"Wk " + fmtShort(w)}</span>
-                  <span style={{ color: C.ac }}>{x.gym + " gym"}</span>
+                  <span style={{ color: C.ac }}>{x.gym + " gym"}{x.dur.length ? <div style={{ fontSize: 10, color: C.mt }}>{"avg " + fmtMin(x.dur.reduce((a, b) => a + b, 0) / x.dur.length)}</div> : null}</span>
                   <span style={{ color: C.bl }}>{x.home + " home"}</span>
                   <span style={{ color: C.gr }}>{x.morning + " AM"}</span>
                   <span style={{ color: painColor(+avg || 0) }}>{"leg " + avg}</span>
@@ -1162,7 +1202,7 @@ function App() {
               const ndc = nd === "better" ? C.gr : nd === "same" ? C.ac : nd === "worse" ? C.rd : C.mt;
               return (
                 <div key={k} onClick={() => { setDate(d2); if (n2.startsWith("Gym")) { setGymIdx(gymNames.indexOf(n2)); setView("gym"); } else { setHomeIdx(homeNames.indexOf(n2)); setView("home"); } }} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderTop: "1px solid " + C.bd, cursor: "pointer" }}>
-                  <div><div style={{ fontWeight: 700, fontSize: 13 }}>{n2}</div><div style={{ fontSize: 11, color: C.mt, fontFamily: MONO }}>{fmtD(d2) + " · " + done[k].n + (done[k].n === 1 ? " item" : " items") + (done[k].flags ? " · " + done[k].flags + " flagged" : "")}</div></div>
+                  <div><div style={{ fontWeight: 700, fontSize: 13 }}>{n2}</div><div style={{ fontSize: 11, color: C.mt, fontFamily: MONO }}>{fmtD(d2) + " · " + done[k].n + (done[k].n === 1 ? " item" : " items") + (done[k].flags ? " · " + done[k].flags + " flagged" : "") + (done[k].dur ? " · " + fmtMin(done[k].dur) : "")}</div></div>
                   <span style={S.pill(ndc)}>{nd ? nd.toUpperCase() : "NO NEXT-DAY"}</span>
                 </div>
               );
