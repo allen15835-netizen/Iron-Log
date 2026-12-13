@@ -28,319 +28,297 @@ textarea{font-family:monospace}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
 <script type="text/babel">
 // ═══════════════════════════════════════════════════════════
-// IRON LOG v2 — "REBUILD" PROGRAM
-// Home rehab (bands + blocks) + 4 full-body gym days.
-// Rules: no loaded hinge, no axial compression, no loaded flexion,
-// no impact until cleared. Levels are earned by next-day response.
+// IRON LOG v3 — "EIGHT WEEKS" — one fixed program, no tweaking.
+// 5-day body-part split + daily 20-min AM rehab (blocks, roller, bands).
+// Still no loaded hinge, no axial loading, no loaded flexion, no impact
+// until a spine doc or PT clears it.
 // ═══════════════════════════════════════════════════════════
 
-const REV = 22;
+const REV = 33;
+const PROGRAM_WEEKS = 8;
 
-// ─── MORNING RESET (daily, ~8 min, within 30 min of waking) ───
-const MORNING = [
-  { id: "m_breath", n: "90/90 Breathing — Block Squeeze", s: 1, r: "5 breaths", t: "x", tag: "core",
-    cue: "On your back, feet on a wall, hips and knees at 90, yoga block between the knees squeezed lightly. Exhale ALL the air until the left ribs drop and tuck in, hold empty 3 sec, inhale into your back and sides. Do this before anything else — mornings are when the disc is most swollen, so start with the gentlest input." },
-  { id: "m_prone", n: "Prone Lying → Prone on Elbows", s: 1, r: "2 min", t: "x", tag: "nerve",
-    cue: "Lie face down 1 min, then prop on elbows 1 min, hips relaxed on the floor. This is a TEST as much as an exercise. If leg symptoms pull back toward the spine (centralize) = good sign, keep it. If they travel further down the leg (peripheralize) = stop and log it. Your lateral recess narrowing means extension isn't automatically your friend — let your leg tell you." },
-  { id: "m_slider", n: "Sciatic Nerve Slider (Left)", s: 2, r: "10 slow", t: "x", tag: "nerve",
-    cue: "On your back, hold the left thigh with hips only as bent as is comfortable (well below 90 if it's cranky). Straighten the knee while POINTING the toes away, then bend the knee while pulling the toes back. Smooth, small, zero pain during. This glides the nerve, it does not stretch it. Any zing that lingers after = range too big; any lingering increase in leg pain = drop it for a week." },
-  { id: "m_walk", n: "Easy Walk", s: 1, r: "10 min", t: "x", tag: "mobility",
-    cue: "Flat ground, tall posture, normal arm swing. The single most reliable thing for a flexion-intolerant disc. If mornings are bad, this is non-negotiable." },
+// ─── MORNING REHAB — 20 min, every day, same order ───
+// p1 = weeks 1-4, p2 = weeks 5-8. The app picks the version for you.
+const REHAB = [
+  { id: "r_roll", tag: "mobility", min: 3,
+    p1: { n: "Foam Roller — T-Spine + Outer Hip", r: "2 min + 30s/side", cue: "Roller across your MID-back (never below the ribs), hands behind head, hips on the floor. Extend back over it for 3 slow breaths, shift up one notch, repeat for 2 min. Then lie on your side with the roller under the side of the hip just below the bone (TFL/glute med), 30 sec each side. NOT down the IT band itself — rolling the band does nothing." },
+    p2: { n: "Foam Roller — T-Spine Reach + Outer Hip", r: "2 min + 30s/side", cue: "Same setup, but at each spot reach both arms overhead on the exhale. Keep the ribs down; the movement comes from the mid-back, not the low back arching. Then 30 sec each side on the outer hip." } },
+  { id: "r_angels", legKeep: true, tag: "core", min: 2,
+    p1: { n: "Roller Snow Angels + 90/90 Breathing", r: "8 angels + 5 breaths", cue: "Lie lengthwise on the roller, head and tailbone supported, knees bent. Slide the arms up and down like a snow angel, 8 slow reps. Then feet on the wall, hips and knees at 90, yoga block squeezed between the knees: exhale ALL the air until the left ribs drop, hold empty 3 sec, inhale into your back. 5 breaths. This is your rib flare work." },
+    p2: { n: "Roller Snow Angels + 90/90 Breathing w/ Reach", r: "8 angels + 5 breaths", cue: "Same, but on the breathing reach both arms to the ceiling and push your shoulder blades apart as you exhale. That adds the serratus, which helps pull the left ribs down." } },
+  { id: "r_prone", legKeep: true, tag: "nerve", min: 2,
+    p1: { n: "Prone on Elbows — Leg Check", r: "1 min", cue: "Face down, prop on your elbows, hips relaxed on the floor. This is a daily nerve check. If any leg symptoms pull back up toward your spine = good. If they move further down the leg = stop, note it in the check-in, and keep lower body lighter today." },
+    p2: { n: "Prone on Elbows — Leg Check", r: "1 min", cue: "Same check. The shot has held — this is how you'll catch it early if it stops holding." } },
+  { id: "r_bridge", tag: "hip", side: true, min: 3,
+    p1: { n: "Banded Glute Bridge — Holds", r: "5 x 10 sec", cue: "Mini band above the knees, push the knees OUT, lift the hips to a straight line, never arched past it. Hand on the LEFT glute: it should feel hard. Hamstring cramping = feet closer to your butt and drop to 50 percent effort." },
+    p2: { n: "Single-Leg Bridge — Foot on Block", r: "2 x 10 each", cue: "Heel on a yoga block, other knee pulled to the chest (that flattens your low back). Drive through the heel, 2 sec squeeze at the top. LEFT FIRST. If the left can't match the right, do an extra set on the left." } },
+  { id: "r_clam", legKeep: true, tag: "hip", side: true, min: 3,
+    p1: { n: "Banded Clamshell + Top Hold", r: "2 x 15 each + 10s hold", cue: "Band above the knees, back against a wall so you can't roll backward. Open the knee without the pelvis rotating. Last rep of each set: hold the top 10 sec. LEFT FIRST." },
+    p2: { n: "Side-Lying Banded Abduction — Wall Slide", r: "2 x 12 each", cue: "Band above the knees, side-lying, back to the wall, top heel touching the wall. Slide the heel UP the wall, leg slightly behind you. Feel the back/side of the hip, not the front. LEFT FIRST." } },
+  { id: "r_deadbug", legKeep: true, tag: "core", min: 2,
+    p1: { n: "Dead Bug Heel Taps — Block Squeeze", r: "2 x 8 each", cue: "Arms up, knees at 90, yoga block squeezed between the knees. Lower one bent leg until the heel taps the floor on an exhale. Low back stays heavy on the floor the whole time. Anterior core for your APT." },
+    p2: { n: "Dead Bug — Roller Press", r: "2 x 8 each", cue: "Hold the foam roller vertically, pressed between your hands and knees. Keep pressing into it while you extend the opposite arm and leg. The press locks your core on; the back never arches." } },
+  { id: "r_birddog", tag: "core", min: 2,
+    p1: { n: "Bird Dog — McGill", r: "6 / 4 / 2 each, 10s holds", cue: "Hands and knees, spine neutral. Opposite arm and leg out, hold 10 sec, make a fist and push the heel straight back (not up). 6 reps each side, rest, 4, rest, 2." },
+    p2: { n: "Bird Dog — Band at Feet", r: "6 each, 10s holds", cue: "Mini band around the feet. The working leg extends against the band. Harder glute and anti-rotation work. The left leg is your test — keep the pelvis level." } },
+  { id: "r_side", tag: "core", min: 2,
+    p1: { n: "Knee Side Plank", r: "2 x 30 sec each", cue: "Forearm and knees, hips pushed forward into a straight line. QL and obliques with zero spinal movement." },
+    p2: { n: "Side Plank + Banded Top-Leg Lift", r: "2 x 8 each", cue: "Full side plank, band above the knees, lift the top leg against it. Glute med plus lateral core in one." } },
+  { id: "r_flexor", tag: "mobility", min: 1,
+    p1: { n: "Half-Kneeling Hip Flexor — Glute On", r: "30 sec each", cue: "Knee on a folded towel, tall torso, SQUEEZE the back glute and tuck the tailbone — that is the stretch. Don't lunge forward into an arch." },
+    p2: { n: "Half-Kneeling Hip Flexor + Overhead Reach", r: "30 sec each", cue: "Same position, reach the same-side arm overhead and slightly away. Ribs stay down." } },
+  { id: "r_walk", tag: "hip", min: 2,
+    p1: { n: "Banded Lateral Walk", r: "2 x 12 steps each way", cue: "Band above the knees. Sit DOWN into a quarter squat with the chest tall — don't hinge forward. Push the knees out the whole time." },
+    p2: { n: "Banded Monster Walk — Diagonal", r: "2 x 10 steps fwd + back", cue: "Band at the ankles or above the knees, step forward and out at 45 degrees, then backward. Chest tall, no hinging." } },
+  { id: "r_book", legKeep: true, tag: "mobility", min: 1,
+    p1: { n: "Open Book — Top Knee on Block", r: "6 each, 3s pause", cue: "Side-lying, hips and knees at 90, top knee resting on a yoga block. The block locks your low back so all the rotation comes from the mid-back. Open the top arm, eyes follow, exhale at the end." },
+    p2: { n: "Open Book — Top Knee on Block", r: "8 each, 3s pause", cue: "Same drill, more reps." } },
 ];
 
-// ─── HOME A — GLUTE & HIP (~25 min) ───
-const HOME_A = [
-  { id: "ha_breath", n: "90/90 Wall Breathing + Block Squeeze", s: 3, r: "5 breaths", t: "x", tag: "core",
-    cue: "Feet on wall, block between knees squeezed ~30%, tailbone slightly curled up. Full exhale, left ribs down, 3 sec empty hold. Rib flare, adductors, and it parks the pelvis where the glute can actually fire. Every home session starts here." },
-  { id: "ha_bridge", n: "Bridge Progression", tag: "hip", side: true, lv: [
-    { n: "Banded Bridge Isometric", s: 5, r: "10 sec", t: "x", cue: "Mini band above knees, push the knees OUT, lift hips only to a straight line — never arched past it. Hand on the left glute: you should feel it harden. Hamstring cramp = feet closer to butt, drop to 50 percent effort.", unlock: "5 clean holds, left glute clearly firing, no cramp, next day stable." },
-    { n: "Banded Bridge Reps", s: 3, r: "15 + 2s hold", t: "x", cue: "Same setup, now moving. 2 sec squeeze at the top every rep. Ribs down, no arching.", unlock: "All reps with the left glute leading, no hamstring cramp, 2 green next-days." },
-    { n: "Bridge March", s: 3, r: "8 each side", t: "x", cue: "Hold the top of the bridge, lift one foot an inch, then the other. Hips must stay LEVEL — if the pelvis drops on one side, that's the side that's weak. Expect it to be the left.", unlock: "Pelvis stays level both sides, 2 green next-days." },
-    { n: "Single-Leg Bridge", s: 3, r: "10 each side", t: "x", cue: "One foot down, other knee pulled toward chest (holding it there flattens your low back). Drive through the heel. LEFT FIRST.", unlock: "Left matches right on reps and feel, 2 green next-days." },
-    { n: "Single-Leg Bridge — Foot on Block", s: 3, r: "12 each side", t: "x", cue: "Heel on a yoga block for more range. Top of the home ladder — after this, the glute work moves to the gym." },
+// ─── THE 5 LIFT DAYS ───
+// t: "wr" = weight + reps, "r" = reps, "s" = seconds, "lr" = left/right reps
+// prim: true = the day's main lift; gets +1 set in weeks 5-7.
+// alt: the ONE allowed swap if the equipment is taken or missing. Nothing else changes.
+const LEG_WARM = [
+  { id: "w_bike", sec: "Warm-up · ~12 min", n: "Stationary Bike", r: "5 min easy", t: "x", tag: "mobility",
+    cue: "Easy spin, upright seat, sit tall. Blood into the hips and legs with zero load. If the upright bike makes you slump, use the recumbent." },
+  { id: "w_ankle", sec: "Warm-up · ~12 min", n: "Ankle Rocks + Calf Raises", r: "10 rocks each + 15 raises", t: "x", tag: "mobility",
+    cue: "Half-kneeling, front foot a few inches from the wall, drive the knee toward the wall with the heel down, 10 each side. Then 15 bodyweight calf raises on both feet, full range. Wakes up the S1-supplied calf and the ankle that feeds every squat." },
+  { id: "w_lat", sec: "Warm-up · ~12 min", n: "Banded Lateral Walk", r: "2 x 10 steps each way", t: "x", tag: "hip",
+    cue: "Mini band above the knees. Sit DOWN into a quarter squat, chest tall, no hinging. Push the knees out the whole time. Bring your band." },
+  { id: "w_bridge", sec: "Warm-up · ~12 min", n: "Banded Glute Bridge Hold", r: "3 x 10 sec", t: "x", tag: "hip",
+    cue: "On a mat, band above the knees, push the knees out, hips up to a straight line, hand on the LEFT glute. You're turning the glute on before it has to work." },
+  { id: "w_swing", sec: "Warm-up · ~12 min", n: "Side-to-Side Leg Swings", r: "10 each leg", t: "x", tag: "mobility", side: true,
+    cue: "Hold a rack facing it, swing one leg across your body and out to the side, controlled, growing the range. NOT front-to-back — that's hip flexion with a straight knee, the same position as the slump test." },
+  { id: "w_slider", sec: "Warm-up · ~12 min", n: "Sciatic Nerve Slider (Left)", r: "10 slow", t: "x", tag: "nerve",
+    cue: "Seated tall on a bench. Straighten the left knee while pointing the toes away and looking up, then bend the knee while pulling the toes back and looking down. Smooth, small, zero pain. It glides the nerve; it does not stretch it. Any zing that lingers = make the range smaller." },
+  { id: "w_ramp", sec: "Warm-up · ~12 min", n: "2 Ramp-Up Sets — First Lift", r: "~50% x 10, ~75% x 5", t: "x", tag: "lower",
+    cue: "Two light sets of the first strength exercise before your working sets. Don't log them." },
+];
+const LEG_RELEASE = [
+  { id: "rl_calf", sec: "Release · ~6 min", n: "Foam Roll Calves", r: "45 sec each side", t: "x", tag: "mobility",
+    cue: "Roller under the calf, other leg crossed on top for pressure. Roll slowly with the toes pointing up (outer calf/gastroc), then turned in and out. Then lower on the calf, near the Achilles, for the soleus. Easy pressure — this is calming the tissue, not grinding it." },
+  { id: "rl_glute", sec: "Release · ~6 min", n: "Glute / Piriformis Release", r: "45 sec each side", t: "x", tag: "mobility", side: true,
+    cue: "Sit on the foam roller, lean onto one glute, and slowly roll the meaty part of the glute and the deep spot just behind the hip bone. Pressure only — no figure-4 stretch. STOP at the first tingle or zing down the leg; that's the nerve, not the muscle. At home, a lacrosse ball against the wall does the same thing more precisely." },
+  { id: "rl_flexor", sec: "Release · ~6 min", n: "Half-Kneeling Hip Flexor — Glute On", r: "45 sec each side", t: "x", tag: "mobility",
+    cue: "Knee on a pad, tall torso, SQUEEZE the back glute and tuck the tailbone. That squeeze is the stretch. Don't lunge forward into an arch." },
+];
+const LEG_FINISH = [
+  { id: "f_prone", sec: "Finish", n: "Prone on Elbows — Leg Check", r: "1 min", t: "x", tag: "nerve",
+    cue: "Face down, prop on the elbows. Note where the leg feels: same as this morning, better, or further down the leg. Further down = note it in tomorrow's check-in." },
+  { id: "f_walk", sec: "Finish", n: "Easy Walk", r: "5 min", t: "x", tag: "mobility",
+    cue: "Flat, easy pace, tall posture. Lets the spine settle before you sit in the car." },
+];
+
+const LEG_DAY_QUADS = [
+  ...LEG_WARM,
+  ...LEG_RELEASE,
+  { id: "q_belt", sec: "Strength · ~35 min", n: "Belt Squat", s: 4, r: "8–12", rg: [8, 12], t: "wr", tag: "lower", prim: true,
+    cue: "Load hangs from your hips, not your spine. Set a box at the depth where your pelvis has NOT started to tuck and touch it every rep. Torso upright. Your main leg builder for 8 weeks.",
+    alt: { n: "Cable Belt Squat", cue: "Dip belt clipped to a LOW cable, stand on a box facing the stack, squat straight down. Same box-depth rule." } },
+  { id: "q_split", sec: "Strength · ~35 min", n: "Front-Foot Elevated Split Squat", s: 3, r: "8–12 each, 3s down", rg: [8, 12], t: "r", tag: "lower", side: true,
+    cue: "Front foot on a plate, hand on a rack for balance, torso VERTICAL, 3 sec lowering. Bodyweight only — DBs in hand load the spine. When 3 x 12 is easy, add a 2 sec pause at the bottom. LEFT FIRST.",
+    alt: { n: "Reverse Step-Up", cue: "6–8 inch box, step backward down, tap, drive up." } },
+  { id: "q_add", sec: "Strength · ~35 min", n: "Hip Adduction Machine", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "lower",
+    cue: "Sit tall against the pad, 1 sec squeeze. Adductors are a big piece of your pelvic control.",
+    alt: { n: "Copenhagen — Short Lever", cue: "Top knee on a bench, side plank, 20–30 sec each side." } },
+  { id: "q_lpcalf", sec: "Strength · ~35 min", n: "Straight-Knee Calf Raise — Leg Press", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "lower",
+    cue: "Back on the pad, knees nearly straight, balls of the feet on the platform edge. Only the ankles move — no hip or knee bend. Straight knee = gastrocnemius. Full stretch, 1 sec pause at the top.",
+    alt: { n: "Single-Leg Calf Raise on a Step", cue: "Hold a rack, knee straight, full range. Left first." } },
+  { id: "q_scalf", sec: "Strength · ~35 min", n: "Seated Calf Raise", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "lower",
+    cue: "Bent knee = soleus, the deeper calf muscle. Full stretch at the bottom, pause at the top.",
+    alt: { n: "Bent-Knee Calf Raise on a Step", cue: "Knees bent about 30 degrees the whole set." } },
+  { id: "q_calftest", sec: "Strength · ~35 min", n: "Single-Leg Calf Raise — NERVE CHECK", s: 1, r: "max reps, L then R", t: "lr", tag: "nerve",
+    cue: "Bodyweight, on a step, one leg, full range, LEFT FIRST. Log both. S1 runs the calf — this is your weekly motor check. A steady drop on the left = call the spine group. Can't do one rep on the left = ER." },
+  { id: "c_pallof", sec: "Deep core · ~12 min", n: "Half-Kneeling Pallof Press", s: 3, r: "10 each, 3s hold", rg: [8, 12], t: "wr", tag: "core",
+    cue: "Cable at chest height, inside knee down. Brace like you're about to get punched — don't suck the stomach in. Press out, hold 3 sec, resist the twist. That brace is your transverse abdominis working." },
+  { id: "b_side", sec: "Deep core · ~12 min", n: "Side Plank", s: 3, r: "30–60 sec each", t: "s", tag: "core",
+    cue: "Forearm, hips stacked and pushed forward, neutral spine. Obliques and QL. When 60 sec is easy, hold a plate on your top hip." },
+  { id: "q_birddog", sec: "Deep core · ~12 min", n: "Bird Dog — Banded, 10s Holds", s: 3, r: "6 each side", t: "r", tag: "core",
+    cue: "Mini band around the feet, hands and knees, spine neutral. Reach the opposite arm and leg, hold 10 sec, push the heel straight BACK, not up. This is the multifidus exercise — the deep muscles right at L5-S1." },
+  ...LEG_FINISH,
+];
+
+const LEG_DAY_GLUTES = [
+  ...LEG_WARM,
+  ...LEG_RELEASE,
+  { id: "g_cablehipext", sec: "Strength · ~35 min", n: "Standing Cable Hip Extension", s: 4, r: "10–15 each", rg: [10, 15], t: "wr", tag: "lower", prim: true, side: true,
+    cue: "Ankle cuff on a low cable, face the stack, hold the frame, stand TALL with a slight forward lean. Drive the leg back only until it's just behind your body, squeeze 1 sec. The moment your low back arches for more range, you've gone too far. LEFT FIRST. Add weight when you hit 15 each on every set.",
+    alt: { n: "Glute Kickback Machine", cue: "Chest on the pad, same rule: stop before the low back arches." } },
+  { id: "g_stepup", sec: "Strength · ~35 min", n: "Step-Up — Knee-Height Box", s: 3, r: "8–12 each", rg: [8, 12], t: "r", tag: "lower", side: true,
+    cue: "Bodyweight. Whole foot on a box about knee height, chest slightly forward over the front foot, drive through the HEEL and stand all the way up. Don't push off the back foot. LEFT FIRST. When 12 is easy, slow the lowering to 3 sec.",
+    alt: { n: "Reverse Step-Up", cue: "6–8 inch box, step backward down, tap, drive up." } },
+  { id: "g_abd", sec: "Strength · ~35 min", n: "Hip Abduction Machine", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "lower",
+    cue: "Sit tall, lean slightly forward from the hips with a flat back, push out, 1 sec hold. Glute med.",
+    alt: { n: "Standing Cable Hip Abduction", cue: "Ankle cuff on the outside leg, sweep out and slightly back. LEFT FIRST." } },
+  { id: "g_legcurl", sec: "Strength · ~35 min", n: "Lying Leg Curl", s: 3, r: "10–12", rg: [10, 12], t: "wr", tag: "lower",
+    cue: "LYING, never seated — seated puts you hip-flexed and knee-straight, which tensions the S1 root. Strengthening the hamstring is fine; stretching it is what irritates the nerve. If the left hamstring cramps, stop the set: the glute quit.",
+    alt: { n: "Stability Ball Leg Curl", cue: "Hips up, curl the ball in." } },
+  { id: "g_deadbug", sec: "Deep core · ~12 min", n: "Dead Bug — Weighted", s: 3, r: "8–12 each", rg: [8, 12], t: "wr", tag: "core",
+    cue: "Light DB or plate over the chest, extend the legs alternately, exhale on each rep. Low back stays on the floor. Transverse abdominis under load." },
+  { id: "g_cop", sec: "Deep core · ~12 min", n: "Copenhagen — Short Lever", s: 3, r: "20–30 sec each", t: "s", tag: "core", side: true,
+    cue: "Side plank on the forearm, top KNEE on a bench, bottom leg hanging. Body straight. Adductors and lateral core together." },
+  { id: "g_backext", sec: "Deep core · ~12 min", n: "45° Back Extension — Neutral Hold", s: 3, r: "30–45 sec", t: "s", tag: "core",
+    cue: "Hips on the pad, body in one straight line, HOLD. No hinging up and down. Multifidus and erector endurance. Hug a plate at the chest once 45 sec is easy.",
+    alt: { n: "Prone Superman Hold", cue: "Face down, arms and legs an inch off the floor, 20–30 sec." } },
+  ...LEG_FINISH,
+];
+
+const DAYS = [
+  { key: "d1", dow: 1, name: "Chest & Triceps", short: "CHEST", ex: [
+    { id: "c_incdb", n: "Incline DB Press", s: 4, r: "6–10", rg: [6, 10], t: "wr", tag: "push", prim: true,
+      cue: "30 degree bench. Ribs down, small natural arch, NOT a powerlifting bridge. Never hinge to the floor for the DBs: rack height pickup, or kick them up off your knees from seated. Main chest builder.",
+      alt: { n: "Incline Machine Press", cue: "Back on the pad, same rep range." } },
+    { id: "c_plflat", n: "Plate-Loaded Flat Press", s: 3, r: "8–12", rg: [8, 12], t: "wr", tag: "push",
+      cue: "Back flat on the pad, feet planted, small natural arch. Full stretch at the bottom, controlled lowering. Load plates at hip height where you can — don't bend over to pull 45s off the floor rack.",
+      alt: { n: "Flat DB Press — Feet on Bench", cue: "Feet up on the bench end flattens the low back. Same DB pickup rule." } },
+    { id: "c_fly", n: "Cable Fly — High to Low", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "push",
+      cue: "Staggered stance, constant tension, squeeze at the bottom. Stay tall.",
+      alt: { n: "Pec Deck", cue: "Back on the pad, full stretch, 1 sec squeeze." } },
+    { id: "c_lhfly", n: "Low-to-High Cable Fly", s: 2, r: "12–15", rg: [12, 15], t: "wr", tag: "push",
+      cue: "Cables low, sweep up to chin height. Upper chest. Staggered stance, stay tall.",
+      alt: { n: "Incline DB Fly", cue: "Light, deep stretch, back stays on the bench." } },
+    { id: "c_skull", n: "EZ-Bar Skull Crusher", s: 3, r: "8–12", rg: [8, 12], t: "wr", tag: "arms",
+      cue: "Lying on a flat bench, feet up on the bench end or planted with ribs down. Lower the bar behind your head, not to the forehead — more long-head stretch and easier on the elbows. Have the bar handed to you or pick it up from a rack, not the floor.",
+      alt: { n: "DB Skull Crusher", cue: "Neutral grip, same path behind the head." } },
+    { id: "c_pushdown", n: "Rope Pushdown", s: 3, r: "10–15", rg: [10, 15], t: "wr", tag: "arms",
+      cue: "Elbows pinned, split the rope at the bottom. Stand tall — don't fold over the rope.",
+      alt: { n: "Straight-Bar Pushdown", cue: "Same rules." } },
+    { id: "c_ohext", n: "Cable OH Tricep Ext — Half-Kneeling", s: 2, r: "10–15", rg: [10, 15], t: "wr", tag: "arms",
+      cue: "Half-kneeling facing away from the stack. Ribs DOWN — overhead work is where the rib flare shows up. Long head stretch.",
+      alt: { n: "Single-Arm DB OH Ext — Seated w/ Back Pad", cue: "Back against an upright bench, ribs down." } },
+    { id: "c_pullover", n: "DB Pullover — Finisher", s: 2, r: "12–15", rg: [12, 15], t: "wr", tag: "push",
+      cue: "Lie ALONG the bench, not across it — the cross-bench version hangs your hips and arches the low back. Feet up on the bench, one DB in both hands, arms slightly bent, lower behind your head to a full stretch, ribs pinned down. Chest, lats and serratus. Also opens your T-spine.",
+      alt: { n: "Cable Pullover — Lying", cue: "Lie on a bench in front of a low cable, same motion." } },
+    { id: "c_pallof", n: "Half-Kneeling Pallof Press", s: 3, r: "10 each, 3s hold", rg: [8, 12], t: "wr", tag: "core",
+      cue: "Cable at chest height, inside knee down. Press out, hold 3 sec, resist the twist. Add weight when 12 each is clean." },
+    { id: "c_wheel", n: "Ab Wheel — Kneeling", s: 3, r: "6–12", rg: [6, 12], t: "r", tag: "core",
+      cue: "From the knees, squeeze the glutes and tuck the tailbone before you roll. Roll out only as far as you can WITHOUT the low back sagging, then pull back with the abs. Progress range first, then reps. Sagging = the rep ended.",
+      alt: { n: "Body Saw — Forearms on Sliders", cue: "Plank on the forearms, feet on sliders, rock forward and back. Back never sags." } },
   ]},
-  { id: "ha_clam", n: "Banded Clamshell + Top Hold", s: 3, r: "15 each + 10s hold", t: "x", tag: "hip", side: true,
-    cue: "Band above knees, back against a wall so you can't roll backward. Open the knee without the pelvis rotating. Last rep of each set: hold the top 10 sec. LEFT FIRST." },
-  { id: "ha_abd", n: "Side-Lying Abduction — Wall Slide", s: 2, r: "12 each side", t: "x", tag: "hip", side: true,
-    cue: "Lie on your side with your back to a wall, heel touching the wall. Slide the top heel UP the wall, leg slightly behind you, toes angled a touch down. You should feel the side/back of the hip, not the front. If you feel the TFL/front of the hip, take the leg further back." },
-  { id: "ha_quad", n: "Quadruped Banded Hip Extension", s: 3, r: "10 each side", t: "x", tag: "hip", side: true,
-    cue: "Hands and knees, band above knees, knee stays bent. Drive the heel toward the ceiling ONLY until the thigh lines up with your torso. If your low back moves at all, the range is too big. LEFT FIRST." },
-  { id: "ha_add", n: "Adductor Progression", tag: "hip", lv: [
-    { n: "Block Squeeze Isometric", s: 5, r: "10 sec hard", t: "x", cue: "On your back, knees bent, block between the knees. Squeeze hard (80 percent) and breathe. Adductors are a big piece of your pelvic control.", unlock: "Easy, painless, 2 green next-days." },
-    { n: "Side-Lying Adductor Lift", s: 3, r: "12 each side", t: "x", cue: "Lie on your side, top foot planted in front of the bottom knee, lift the BOTTOM leg. Small range, slow.", unlock: "12 controlled reps each side." },
-    { n: "Short-Lever Copenhagen Hold", s: 3, r: "20 sec each", t: "x", cue: "Side plank on the forearm, top KNEE on a chair or bench, bottom leg hanging. Body straight, hips up. Spine stays neutral — this is fine for your back.", unlock: "3 x 20 sec each side, clean." },
-    { n: "Short-Lever Copenhagen Reps", s: 3, r: "8 each side", t: "x", cue: "Same position, lower the hips toward the floor and drive back up through the top leg.", unlock: "3 x 8 each side clean, 2 green next-days." },
-    { n: "Long-Lever Copenhagen Hold", s: 3, r: "20 sec each", t: "x", cue: "Top ANKLE on the bench instead of the knee. Serious adductor strength." },
+  { key: "d2", dow: 2, name: "Back & Biceps", short: "BACK", ex: [
+    { id: "b_pullup", n: "Pull-Up (Assisted if Needed)", s: 4, r: "6–10", rg: [6, 10], t: "wr", tag: "pull", prim: true,
+      cue: "Full dead hang at the bottom — the hang decompresses your spine. Log assistance as a NEGATIVE weight. No kipping. When you get 4 x 10, take off assistance.",
+      alt: { n: "Wide-Grip Lat Pulldown", cue: "Thighs locked under the pad, pull to the upper chest." } },
+    { id: "b_csrow", n: "Chest-Supported Row", s: 4, r: "8–12", rg: [8, 12], t: "wr", tag: "pull",
+      cue: "T-bar or machine with a chest pad, or DBs on an incline bench. Chest glued to the pad — the pad takes ALL the spinal load. This replaces every bent-over row.",
+      alt: { n: "Machine Row — Chest Pad", cue: "Any row with a chest pad. 1 sec squeeze." } },
+    { id: "b_ngpd", n: "Neutral-Grip Lat Pulldown", s: 3, r: "10–12", rg: [10, 12], t: "wr", tag: "pull",
+      cue: "Slight lean back, pull to the upper chest. Don't round forward at the top of each rep.",
+      alt: { n: "Single-Arm Cable Pulldown — Half-Kneeling", cue: "One arm, torso tall and square." } },
+    { id: "b_sarow", n: "Single-Arm Cable Row — Staggered", s: 3, r: "10–12 each", rg: [10, 12], t: "wr", tag: "pull",
+      cue: "Staggered stance or half-kneeling, torso tall and SQUARE. Pull to the hip without the torso rotating.",
+      alt: { n: "Seated Cable Row — Upright", cue: "Sit tall, chest up, no rocking. The moment you round forward to reach, it's too heavy." } },
+    { id: "b_sapd2", n: "Standing Straight-Arm Pulldown", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "pull",
+      cue: "Stand a step back from a high cable, soft knees, torso leaned forward only about 20 degrees with a FLAT back, ribs down. Arms long, sweep to the hips. The lean is fine; the deep bent-over version is not. If you catch yourself arching or folding further to finish the rep, drop the weight.",
+      alt: { n: "DB Pullover — Along the Bench", cue: "Same as the chest-day finisher." } },
+    { id: "b_inccurl", n: "Incline DB Curl", s: 3, r: "8–12", rg: [8, 12], t: "wr", tag: "arms",
+      cue: "Bench at 45–60, back on the pad, arms hanging behind you for the stretch. Strict, no swing.",
+      alt: { n: "Bayesian Cable Curl", cue: "Facing away from a low cable, arm behind you." } },
+    { id: "b_ccurl", n: "Cable Curl", s: 3, r: "10–15", rg: [10, 15], t: "wr", tag: "arms",
+      cue: "Elbows still, full squeeze at the top, slow lowering.",
+      alt: { n: "Machine Preacher Curl", cue: "Full stretch at the bottom." } },
+    { id: "b_hkr", n: "Hanging Knee Raise — to 90°", s: 3, r: "8–15", rg: [8, 15], t: "r", tag: "core",
+      cue: "Dead hang, shoulders engaged. Drive the knees up to hip height and STOP — don't curl the pelvis up toward your chest (that's the loaded spinal flexion you're still avoiding). Lower slow, no swinging. Hip flexors and lower abs, plus the hang decompresses the spine. When 15 is easy, straighten the legs a little.",
+      alt: { n: "Captain's Chair Knee Raise", cue: "Back against the pad, same stop at 90°." } },
+    { id: "b_side", n: "Side Plank", s: 3, r: "30–60 sec each", t: "s", tag: "core",
+      cue: "Forearm, hips stacked and pushed forward, neutral spine. When 60 sec is easy, hold a plate on your top hip." },
   ]},
-  { id: "ha_flexor", n: "Half-Kneeling Hip Flexor — Glute On", s: 2, r: "45 sec each", t: "x", tag: "mobility",
-    cue: "Knee on a towel, tall torso, SQUEEZE the back glute and tuck the tailbone — that is the stretch. Don't lunge forward into an arch. Directly counters your APT." },
-  { id: "ha_walk", n: "Banded Lateral Walk", s: 2, r: "12 steps each way", t: "x", tag: "hip",
-    cue: "Band above the knees or at the ankles. Athletic stance, chest tall, slight knee bend — sit DOWN, don't hinge forward. Push the knees out against the band the whole time." },
-];
-
-// ─── HOME B — CORE, RIBS & T-SPINE (~25 min) ───
-const HOME_B = [
-  { id: "hb_reach", n: "90/90 Breathing + Arm Reach", s: 3, r: "5 breaths", t: "x", tag: "core",
-    cue: "Feet on the wall, block between knees. Reach both arms to the ceiling and push your shoulder blades apart as you exhale fully. The reach recruits the serratus, which helps pull the left ribs down. Feel the back of your ribcage widen on the inhale." },
-  { id: "hb_deadbug", n: "Dead Bug Progression", tag: "core", lv: [
-    { n: "Dead Bug — Arms Only, Block Squeeze", s: 3, r: "10 each side", t: "x", cue: "Knees at 90, block between them squeezed. Lower one arm overhead on an exhale, low back stays heavy on the floor. Anterior core for the APT without any spinal movement.", unlock: "Low back never lifts, 2 green next-days." },
-    { n: "Heel Taps", s: 3, r: "8 each side", t: "x", cue: "Arms up, knees bent at 90. Lower one bent leg until the heel taps the floor. Exhale on the way down. Back stays flat.", unlock: "Clean reps, back stays flat the whole set." },
-    { n: "Full Dead Bug", s: 3, r: "8 each side", t: "x", cue: "Opposite arm and leg extend together, slow, exhale. If the low back arches, shorten the leg reach.", unlock: "Full reach without arching, 2 green next-days." },
-    { n: "Dead Bug — 5 sec Holds", s: 3, r: "6 each side", t: "x", cue: "Full dead bug, hold the extended position 5 sec each rep while breathing." },
+  { key: "d3", dow: 3, name: "Legs — Quads & Adductors", short: "QUADS", leg: true, ex: LEG_DAY_QUADS},
+  { key: "d4", dow: 5, name: "Shoulders & Arms", short: "DELTS", ex: [
+    { id: "s_ohp", n: "Seated DB Shoulder Press — Back Pad", s: 4, r: "6–10", rg: [6, 10], t: "wr", tag: "push", prim: true,
+      cue: "Bench upright, back and head on the pad, feet wide. Ribs DOWN — if your low back peels off the pad to finish a rep, it's too heavy. DBs kicked up off the knees, not hinged off the floor. Seated and back-supported is the least spinal load of any overhead press, which is why it's this version and not standing barbell. Any leg symptoms the next morning: swap it for the alt and tell your spine doc.",
+      alt: { n: "Machine Shoulder Press", cue: "Back on the pad, same ribs-down rule." } },
+    { id: "s_clat", n: "Cable Lateral Raise", s: 4, r: "12–15", rg: [12, 15], t: "wr", tag: "push",
+      cue: "Cable at hand height, slight lean into the stack, lead with the elbow. Side delts are what make the shoulders look wide.",
+      alt: { n: "Seated DB Lateral Raise — Back Pad", cue: "Back against an upright bench, strict." } },
+    { id: "s_dby", n: "DB Y-Raise — Standing", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "push",
+      cue: "Light DBs, thumbs up, raise up and out into a Y in front of you to about head height. Stand tall, ribs down, glutes squeezed — no leaning back to finish. Delts plus lower trap.",
+      alt: { n: "Incline Prone Y-Raise", cue: "Chest on an incline bench, light DBs." } },
+    { id: "s_revpec", n: "Reverse Pec Deck", s: 3, r: "15–20", rg: [15, 20], t: "wr", tag: "pull",
+      cue: "Chest on the pad, arms nearly straight, sweep back.",
+      alt: { n: "Chest-Supported Rear Delt Raise", cue: "Chest on an incline bench." } },
+    { id: "s_face", n: "Face Pull", s: 3, r: "15–20", rg: [15, 20], t: "wr", tag: "pull",
+      cue: "Rope to the eyes, rotate the hands back at the end. Rear delts and rotator cuff.",
+      alt: { n: "Band Pull-Apart", cue: "Heavy band, 20 reps." } },
+    { id: "s_hammer", n: "SS: Hammer Curl — Seated", s: 3, r: "10–12", rg: [10, 12], t: "wr", tag: "arms", ss: "a",
+      cue: "Superset with the pushdown. Seated, back against an upright bench.",
+      alt: { n: "Rope Hammer Curl", cue: "Cable, rope, elbows pinned." } },
+    { id: "s_sapush", n: "SS: Single-Arm Cable Pushdown", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "arms", ss: "b",
+      cue: "Reverse or neutral grip, elbow pinned. Stand tall.",
+      alt: { n: "DB Kickback — Chest Supported", cue: "Chest on an incline bench." } },
+    { id: "s_preacher", n: "Machine Preacher Curl", s: 3, r: "10–12", rg: [10, 12], t: "wr", tag: "arms",
+      cue: "Full stretch at the bottom, slow lowering.",
+      alt: { n: "Spider Curl", cue: "Chest on an incline bench, arms hanging." } },
+    { id: "s_trap3", n: "Trap 3 Raise", s: 2, r: "10–12 each", rg: [10, 12], t: "wr", tag: "pull", side: true,
+      cue: "Chest on an incline bench, one arm at ~135 degrees (a Y), thumb up. Draw the shoulder blade DOWN. Your direct rib flare tool. LEFT FIRST." },
+    { id: "s_chop", n: "Half-Kneeling Cable Chop", s: 3, r: "8–12 each", rg: [8, 12], t: "wr", tag: "core",
+      cue: "High cable, half-kneeling, pull the rope from the high shoulder down and across to the opposite hip. Arms move, torso stays square. The partner to Wednesday's lift.",
+      alt: { n: "Band Chop — Half-Kneeling", cue: "Anchor a band high, same pattern." } },
+    { id: "s_rkc", n: "RKC Plank", s: 3, r: "15–25 sec", t: "s", tag: "core",
+      cue: "Forearms, squeeze glutes, quads and fists, pull the elbows toward the toes. Max tension, short hold, tailbone tucked. If you can hold it 60 sec you're not squeezing hard enough." },
   ]},
-  { id: "hb_birddog", n: "Bird Dog Progression", tag: "core", lv: [
-    { n: "Bird Dog — Arm or Leg Only", s: 3, r: "6 each, 8s hold", t: "x", cue: "Hands and knees, spine neutral. Reach one arm OR slide one leg back, hold 8 sec. Imagine a glass of water on your low back.", unlock: "No back shift, 2 green next-days." },
-    { n: "Bird Dog — Opposite Arm + Leg", s: 3, r: "6/4/2 each, 10s holds", t: "x", cue: "McGill style: descending reps, 10 sec holds. Make a fist and squeeze, push the heel straight back — not up. Left leg reach is your glute test.", unlock: "Pelvis stays level on the left-leg reps." },
-    { n: "Bird Dog — Band at Feet", s: 3, r: "6 each, 10s hold", t: "x", cue: "Mini band around the feet. The working leg extends against the band. Harder glute and anti-rotation demand." },
-  ]},
-  { id: "hb_side", n: "Side Plank Progression", tag: "core", lv: [
-    { n: "Knee Side Plank", s: 3, r: "15 sec each", t: "x", cue: "On the forearm and knees, hips forward in a straight line. QL and obliques with zero spinal movement.", unlock: "3 x 15 sec clean." },
-    { n: "Knee Side Plank — Longer", s: 3, r: "30 sec each", t: "x", cue: "Same thing, longer.", unlock: "3 x 30 sec clean, 2 green next-days." },
-    { n: "Full Side Plank", s: 3, r: "20 sec each", t: "x", cue: "Feet stacked or staggered. Don't let the hips sag back.", unlock: "3 x 20 sec clean." },
-    { n: "Side Plank + Banded Top-Leg Lift", s: 3, r: "8 each side", t: "x", cue: "Band above knees, lift the top leg against it while holding the plank. Glute med plus lateral core." },
-  ]},
-  { id: "hb_bear", n: "Bear Hold", s: 3, r: "20 sec", t: "x", tag: "core",
-    cue: "Hands and knees, lift the knees ONE inch. Exhale, ribs down, back flat. Anterior core in a perfectly neutral spine. When 30 sec is easy, add slow shoulder taps." },
-  { id: "hb_book", n: "Open Book — Top Knee on Block", s: 2, r: "8 each side, 3s pause", t: "x", tag: "mobility",
-    cue: "Side-lying, hips and knees at 90, top knee resting on a yoga block. The block LOCKS your low back so all the rotation comes from the thoracic spine. Open the top arm across, follow it with your eyes, exhale at the end." },
-  { id: "hb_ty", n: "Prone Y Raise (Trap 3)", s: 2, r: "10, 2s hold", t: "x", tag: "core",
-    cue: "Face down, forehead on a block, arms in a Y, thumbs up. Lift 2 inches by drawing the shoulder blade DOWN and back. Lower trap holds your ribcage stacked — direct work for the left rib flare." },
-  { id: "hb_ankle", n: "Ankle Rocks + Wall Tib Raises", s: 2, r: "10 rocks + 20 raises", t: "x", tag: "mobility",
-    cue: "Half-kneeling, front foot a few inches from the wall, drive the knee toward the wall with heel down (10 each side). Then back against the wall, heels out, pull the toes up for 20. Stiff ankles push the work up into the hips and back." },
+  { key: "d5", dow: 6, name: "Glutes, Hamstrings & Hips", short: "GLUTES", leg: true, ex: LEG_DAY_GLUTES},
 ];
 
-// ─── GYM WARM-UP (every gym day, ~10 min) ───
-const GYM_PREP = [
-  { id: "g_walk", n: "Incline Treadmill Walk", s: 1, r: "5–8 min", t: "x", tag: "prep",
-    cue: "3.0 mph, 5–10 percent incline, hands OFF the rails. Gets blood into the tissue with zero spinal load. Sled push/drag is a fine swap." },
-  { id: "g_breath", n: "90/90 Breathing", s: 1, r: "5 breaths", t: "x", tag: "prep",
-    cue: "Floor, feet on a bench. Full exhale, left ribs down. Takes 60 seconds and changes how your pelvis sits for the whole session." },
-  { id: "g_wake", n: "Left Glute Wake-Up", s: 2, r: "10 sec bridge hold + 10 clams", t: "x", tag: "prep",
-    cue: "Banded bridge hold, hand on the left glute, then 10 clams left side. You're reminding the glute it exists before you ask it to work." },
+// ─── THE 8 WEEKS ───
+// mult: set multiplier. primPlus: extra set on each day's main lift.
+const WEEKS = [
+  { wk: 1, name: "Find Your Weights", block: "Intro", mult: 1, primPlus: 0, rir: "3 reps in reserve on everything",
+    note: "Pick weights you could do 3 more reps with. You're setting the baseline you'll beat for 7 weeks. Film one leg press set to find your depth. Take front/side/back photos and a waist measurement this week." },
+  { wk: 2, name: "Build", block: "Build", mult: 1, primPlus: 0, rir: "Upper 2 RIR · Lower 3 RIR",
+    note: "Double progression starts: hit the top of the rep range on every set, then add the smallest weight jump next time." },
+  { wk: 3, name: "Build", block: "Build", mult: 1, primPlus: 0, rir: "Upper 2 RIR · Lower 3 RIR",
+    note: "Same exercises, more reps or more weight than last week. That's the whole game." },
+  { wk: 4, name: "Deload", block: "Deload", mult: 0.6, primPlus: 0, rir: "Same weights, ~40% fewer sets, 3–4 RIR",
+    note: "Not optional. Fewer sets, same weights. It lets you come back stronger for weeks 5–7, and gives your disc a lighter week. The morning rehab moves to the harder versions next week." },
+  { wk: 5, name: "Push", block: "Push", mult: 1, primPlus: 1, rir: "Upper 1–2 RIR · Lower 2 RIR",
+    note: "An extra set on each day's main lift. Upper body can get close to failure. Lower body never goes past 2 in reserve." },
+  { wk: 6, name: "Push", block: "Push", mult: 1, primPlus: 1, rir: "Upper 1–2 RIR · Lower 2 RIR",
+    note: "Beat week 5. Log every set honestly — next-day response still decides the lower body." },
+  { wk: 7, name: "Push", block: "Push", mult: 1, primPlus: 1, rir: "Upper 1 RIR · Lower 2 RIR",
+    note: "Hardest week of the block. Upper body: last set of each exercise to 1 rep short of failure." },
+  { wk: 8, name: "Test", block: "Test", mult: 1, primPlus: 0, rir: "Beat your week 1–3 numbers",
+    note: "Normal sets. Every main lift: try to beat your best set from the program. Retake photos and waist on the same day of the week as week 1. Then we look at the data and decide the next 8 weeks." },
 ];
-
-// ─── SHARED LADDERS (one level per ladder, trained on two days a week) ───
-const SQUAT_L = { id: "g_squat", n: "Squat Progression", tag: "lower", lv: [
-  { n: "Wall Sit", s: 3, r: "40 sec", t: "s", cue: "Back flat on the wall, thighs as close to parallel as is pain-free. Quads with the spine fully supported. Isometric = the safe entry point.", unlock: "3 x 40 sec, no leg symptoms during or the next morning." },
-  { n: "Heel-Elevated Box Squat (BW)", s: 3, r: "12", rg: [10, 15], t: "r", cue: "Heels on a plate or slant, sit to a box set at the depth where your pelvis has NOT started to tuck. Vertical torso. The box stops you from finding end range by accident.", unlock: "3 x 15 smooth, 2 green next-days." },
-  { n: "Spanish Squat (Band)", s: 3, r: "12–15", rg: [12, 15], t: "r", cue: "Heavy loop band around a rack post at knee height, step into it so it sits behind both knees. Lean back into the band, shins vertical, sit down with your torso upright. The band takes the load at the knees — brutal quad work, zero load on the spine. Thicker band or slower tempo to progress.", unlock: "3 x 15 with a 3 sec lowering, 2 green next-days." },
-  { n: "Cable Belt Squat", s: 4, r: "8–12", rg: [8, 12], t: "wr", cue: "Dip belt around your hips, clipped to a LOW cable pulley. Stand on a step or box facing the stack, hold the frame, squat straight down. Load hangs from your hips, spine stays out of it. Same box-depth rule: stop before the pelvis tucks. If you get the belt squat machine figured out, use it here instead and log it the same way.", unlock: "4 x 12 at a weight that leaves 3 in the tank, 2 weeks of green." },
-  { n: "Leg Press — Depth-Limited", s: 3, r: "10–15", rg: [10, 15], t: "wr", cue: "Back flat on the pad, feet high and wide on the platform. Lower ONLY until just before your tailbone starts to curl off the seat — have someone watch or film one set to find it, then set the safety stops there. Loaded flexion at the bottom is the risk; the stops remove it." },
-  { n: "Pendulum / Hack Squat", s: 3, r: "8–12", rg: [8, 12], t: "wr", clr: true, cue: "AXIAL LOAD — shoulder pads compress the spine. Requires clearance from your spine doc or PT." },
-]};
-const GLUTE_L = { id: "g_glute", n: "Glute Progression", tag: "lower", side: true, lv: [
-  { n: "Standing Cable Hip Extension", s: 3, r: "12 each", rg: [10, 15], t: "wr", cue: "Ankle cuff, hold the frame, stand TALL. Drive the leg back only to just behind the body — the moment the low back arches, you've gone too far. LEFT FIRST.", unlock: "Left glute clearly working, no cramp, 2 green next-days." },
-  { n: "Single-Leg Hip Thrust (BW)", s: 3, r: "10 each", rg: [10, 15], t: "r", cue: "Upper back on a bench, one foot down. Chin tucked, ribs down, finish in a posterior tilt — never arch to get the hips higher. LEFT FIRST.", unlock: "3 x 15 each side, left equal to right, 2 green next-days." },
-  { n: "Single-Leg Hip Thrust + DB", s: 3, r: "8–12", rg: [8, 12], t: "wr", cue: "DB held on the working hip. Same finish rules.", unlock: "Top of the range on both sides, 2 weeks of green." },
-  { n: "Hip Thrust Machine", s: 3, r: "8–12", rg: [8, 12], t: "wr", cue: "Pad across the hips, spine neutral. Bilateral load comes back here. Double progression." },
-  { n: "Barbell Hip Thrust", s: 3, r: "8–12", rg: [8, 12], t: "wr", clr: true, cue: "Heavy barbell loading and setup — get it cleared first." },
-]};
-const SPLIT_L = { id: "g_split", n: "Split Squat Progression", tag: "lower", side: true, lv: [
-  { n: "Split Squat Isometric (Bottom)", s: 3, r: "30 sec each", t: "s", cue: "Hold a rack, sink to a comfortable bottom position, torso VERTICAL, hold. LEFT FIRST.", unlock: "3 x 30 sec each, no leg symptoms next morning." },
-  { n: "Supported Split Squat (BW)", s: 3, r: "10 each", rg: [10, 15], t: "r", cue: "Hand on a rack for balance, full controlled range, vertical torso, let the front knee travel forward.", unlock: "3 x 15 each, 2 green next-days." },
-  { n: "Free Split Squat (BW)", s: 3, r: "12 each", rg: [10, 15], t: "r", cue: "No support. Back knee kisses a pad.", unlock: "3 x 15 each, balanced L vs R." },
-  { n: "Front-Foot Elevated Split Squat — Tempo", s: 3, r: "10 each, 3s down", t: "r", cue: "Front foot on a plate, 3 sec lowering. More range and time under tension without any load on the spine." },
-  { n: "DB Split Squat", s: 3, r: "8–12", rg: [8, 12], t: "wr", clr: true, cue: "DBs in hand = axial load through the spine. Get it cleared first." },
-]};
-const BACKEXT_L = { id: "g_backext", n: "Back Extension Progression (45°)", tag: "lower", lv: [
-  { n: "Neutral Isometric Hold", s: 4, r: "30 sec", t: "s", cue: "Hips on the pad, body in one line, never arched past flat. Rebuilds erector endurance safely.", unlock: "4 x 30 sec, next morning no worse." },
-  { n: "Single-Leg Isometric Hold", s: 2, r: "30 sec each", t: "s", cue: "Same hold, one leg. Exposes the weak side — expect the left.", unlock: "Equal on both sides, 2 green next-days." },
-  { n: "Controlled Reps (BW)", s: 3, r: "10 slow", t: "r", cue: "Now you move. Lower slow letting the spine round SLIGHTLY, return to neutral. No load. This is where hinging gets re-earned.", unlock: "3 x 10 with next-day stable for 2 weeks." },
-  { n: "Full Range Reps (BW)", s: 3, r: "15", t: "r", cue: "Full range, controlled, bodyweight." },
-  { n: "Loaded Reps", s: 3, r: "12–15", t: "wr", clr: true, cue: "Plate at the chest. Loaded flexion-extension — get it cleared." },
-]};
-const ANT_L = { id: "g_antcore", n: "Anterior Core Progression", tag: "core", lv: [
-  { n: "RKC Plank", s: 3, r: "15 sec", t: "s", cue: "Forearms, squeeze glutes, quads, fists, pull elbows toward toes. Max tension, short hold, posterior tilt.", unlock: "3 x 15 sec at real tension, no back symptoms." },
-  { n: "Body Saw (Forearms)", s: 3, r: "8", t: "r", cue: "Feet on sliders or a towel, rock forward and back a few inches from a plank. Back NEVER sags.", unlock: "3 x 8 controlled, 2 green next-days." },
-  { n: "Stir the Pot", s: 3, r: "6 each direction", t: "r", cue: "Forearms on a stability ball, small circles. McGill's best anterior core drill.", unlock: "3 x 6 each way with a rigid trunk." },
-  { n: "Ab Wheel — Kneeling, Short Range", s: 3, r: "6–8", t: "r", cue: "From the knees, roll out only as far as you can without the back sagging. Progress range, not reps." },
-]};
-const LAT_L = { id: "g_latcore", n: "Lateral Core Progression", tag: "core", lv: [
-  { n: "Side Plank", s: 3, r: "30 sec each", t: "s", cue: "Forearm, hips stacked and pushed forward. Neutral spine.", unlock: "3 x 30 sec each side clean." },
-  { n: "Side Plank + Top-Leg Lift", s: 3, r: "8 each side", t: "r", cue: "Hold the plank, lift the top leg. Glute med and QL together.", unlock: "3 x 8 each, 2 green next-days." },
-  { n: "Suitcase Carry", s: 3, r: "30 m each side", t: "wr", clr: true, cue: "One heavy DB, walk tall, don't lean. Great QL work — but it's axial load. Get it cleared." },
-]};
-const PUSH_L = { id: "g_push", n: "Push-Up Progression", tag: "push", lv: [
-  { n: "Elevated Push-Up", s: 3, r: "12–15", rg: [12, 15], t: "r", cue: "Hands on a bench. Body in ONE line, ribs down. Sagging through the low back is the exact position that hurts you.", unlock: "3 x 15 with a rigid trunk." },
-  { n: "Floor Push-Up", s: 3, r: "10–20", rg: [10, 20], t: "r", cue: "Same rules, on the floor.", unlock: "3 x 20 clean." },
-  { n: "Deficit Push-Up", s: 3, r: "10–15", rg: [10, 15], t: "r", cue: "Hands on plates or handles, chest drops below the hands. Full stretch.", unlock: "3 x 15 clean." },
-  { n: "Dips — Upright Torso", s: 3, r: "8–12", rg: [8, 12], t: "wr", cue: "Torso upright, controlled depth. Log assistance as negative weight if using the machine." },
-]};
-
-// shared single exercises
-const ADDUCT = { id: "g_add", n: "Hip Adduction Machine", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "lower",
-  cue: "Sit tall against the pad, pause in the squeeze. Supported sitting is tolerable for you — if this one flares the leg, swap for Copenhagens at home." };
-const CABD = { id: "g_cabd", n: "Standing Cable Hip Abduction", s: 3, r: "12 each", rg: [10, 15], t: "wr", tag: "lower", side: true,
-  cue: "Ankle cuff on the outside leg, stand tall holding the frame, sweep the leg out and slightly back. Glute med. LEFT FIRST." };
-const PALLOF = { id: "g_pallof", n: "Half-Kneeling Pallof Press", s: 3, r: "10 each, 3s hold", t: "r", tag: "core",
-  cue: "Half-kneeling, cable at chest height, inside knee down. Press out, hold 3 sec, resist the twist. Anti-rotation is what golf-proofs your spine later." };
-const CLIFT = { id: "g_clift", n: "Half-Kneeling Cable Lift", s: 3, r: "8 each", rg: [8, 12], t: "wr", tag: "core",
-  cue: "Low cable, half-kneeling, rope pulled from the low hip up and across the body. Arms move, torso stays STILL and square. Trains the trunk to resist rotation under load — not to rotate." };
-const TIB = { id: "g_tib", n: "Tib Raise", s: 2, r: "20", rg: [15, 25], t: "wr", tag: "lower",
-  cue: "Tib bar or back against a wall. Front of the shin. Lower-leg chain." };
-const SCALF = { id: "g_scalf", n: "Seated Calf Raise", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "lower",
-  cue: "Load on the knees, not the shoulders. Full stretch at the bottom, pause at the top." };
-
-// ─── GYM 1 — STRENGTH A (Chest + Quads) ───
-const GYM_1 = [
-  SQUAT_L,
-  { id: "g_rstep", n: "Reverse Step-Up", s: 2, r: "15 each", rg: [15, 25], t: "r", tag: "lower", side: true,
-    cue: "Stand on a low box (6–8 inch), step BACKWARD down, tap the heel softly, drive back up through the top leg. Bodyweight, high reps, torso tall. Knee- and back-friendly quad and glute volume. LEFT FIRST." },
-  ADDUCT,
-  { id: "g_incdb", n: "Incline DB Press", s: 4, r: "6–10", rg: [6, 10], t: "wr", tag: "push",
-    cue: "30 degree bench. Ribs down, small natural arch, NOT a powerlifting bridge. Getting the DBs up: never hinge to the floor for them — rack height pickup, or kick them up off your knees from seated. Main chest builder." },
-  { id: "g_pecdeck", n: "Pec Deck / Machine Fly", s: 3, r: "10–15", rg: [10, 15], t: "wr", tag: "push",
-    cue: "Back on the pad, full stretch, 1 sec squeeze. Zero trunk demand." },
-  { id: "g_csrow", n: "Chest-Supported Row", s: 4, r: "8–12", rg: [8, 12], t: "wr", tag: "pull",
-    cue: "Incline bench with DBs or the T-bar/machine version with a chest pad. Chest glued to the pad — the pad takes ALL the spinal load. Replaces every bent-over row." },
-  { id: "g_ngpd", n: "Neutral-Grip Lat Pulldown", s: 3, r: "8–12", rg: [8, 12], t: "wr", tag: "pull",
-    cue: "Thighs locked under the pad, slight lean back, pull to the upper chest. Don't round forward at the top." },
-  { id: "g_latraise", n: "Cable Lateral Raise", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "push", ss: "1a",
-    cue: "Superset with reverse pec deck. Cable at hand height, lean into the stack, lead with the elbow." },
-  { id: "g_revpec", n: "Reverse Pec Deck", s: 3, r: "15–20", rg: [15, 20], t: "wr", tag: "pull", ss: "1b",
-    cue: "Chest on the pad, arms nearly straight, sweep back. Rear delts." },
-  { id: "g_pushdown", n: "Rope Pushdown", s: 3, r: "10–15", rg: [10, 15], t: "wr", tag: "arms", ss: "2a",
-    cue: "Superset with cable curls. Elbows pinned, split the rope. Stand tall — don't fold over the rope." },
-  { id: "g_ccurl", n: "Cable Curl", s: 3, r: "10–15", rg: [10, 15], t: "wr", tag: "arms", ss: "2b",
-    cue: "Elbows still, full squeeze at the top, slow down." },
-  PALLOF,
-  ANT_L,
-  { id: "g_calftest", n: "Single-Leg Calf Raise — NERVE CHECK", s: 1, r: "max reps, L then R", t: "lr", tag: "nerve",
-    cue: "Bodyweight, on a step, one leg, full range, controlled, LEFT FIRST. Log both. S1 runs your calf — this is your weekly motor check. A gradual drop on the left vs your usual = call the spine group. Can't do a single rep on the left = ER." },
-  SCALF,
-];
-
-// ─── GYM 2 — STRENGTH B (Back + Hamstrings/Glutes) ───
-const GYM_2 = [
-  GLUTE_L,
-  { id: "g_legcurl", n: "Lying Leg Curl", s: 3, r: "10–12", rg: [10, 12], t: "wr", tag: "lower",
-    cue: "LYING, never seated — seated puts you hip-flexed and knee-straight, which is literally the slump test and tensions the S1 root. Left hamstring cramps = stop the set: the glute quit." },
-  BACKEXT_L,
-  CABD,
-  { id: "g_pullup", n: "Pull-Up (Assisted if Needed)", s: 4, r: "6–10", rg: [6, 10], t: "wr", tag: "pull",
-    cue: "Full dead hang at the bottom — the hang decompresses the spine. Log assistance as a NEGATIVE weight (e.g. -40). No kipping." },
-  { id: "g_sarow", n: "Single-Arm Cable Row — Staggered", s: 3, r: "10–12 each", rg: [10, 12], t: "wr", tag: "pull",
-    cue: "Staggered stance or half-kneeling, torso tall and SQUARE. Pull to the hip without the torso rotating. Lats plus anti-rotation." },
-  { id: "g_flatdb", n: "Flat DB Press — Feet on Bench", s: 3, r: "8–12", rg: [8, 12], t: "wr", tag: "push",
-    cue: "Feet up on the bench end flattens your low back and kills the APT arch. Same DB pickup rule — no hinging to the floor." },
-  { id: "g_lhfly", n: "Low-to-High Cable Fly", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "push",
-    cue: "Cables low, sweep up to chin height. Upper chest. Staggered stance, stay tall." },
-  { id: "g_facepull", n: "Face Pull", s: 3, r: "15–20", rg: [15, 20], t: "wr", tag: "pull", ss: "1a",
-    cue: "Superset with DB laterals. Rope to the eyes, rotate the hands back at the end. Rear delts and cuff." },
-  { id: "g_dblat", n: "Seated DB Lateral Raise", s: 3, r: "12–20", rg: [12, 20], t: "wr", tag: "push", ss: "1b",
-    cue: "Seated, back against an upright bench. Strict, light, controlled lowering." },
-  { id: "g_inccurl", n: "Incline DB Curl", s: 3, r: "8–12", rg: [8, 12], t: "wr", tag: "arms", ss: "2a",
-    cue: "Superset with OH extensions. Bench at 45–60, back on the pad, arms hanging behind you for the stretch." },
-  { id: "g_ohext", n: "Cable OH Tricep Ext — Half-Kneeling", s: 3, r: "10–15", rg: [10, 15], t: "wr", tag: "arms", ss: "2b",
-    cue: "Half-kneeling facing away from the stack. Ribs DOWN — overhead work is where the rib flare shows up. Long head stretch." },
-  LAT_L,
-  CLIFT,
-  TIB,
-];
-
-// ─── GYM 3 — VOLUME A (Chest/Shoulders + Single-leg) ───
-const GYM_3 = [
-  SPLIT_L,
-  GLUTE_L,
-  ADDUCT,
-  { id: "g_mchest", n: "Machine Chest Press", s: 3, r: "8–12", rg: [8, 12], t: "wr", tag: "push",
-    cue: "Back on the pad. Max chest stimulus, zero setup risk." },
-  { id: "g_fly", n: "Cable Fly — High to Low", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "push",
-    cue: "Staggered stance, constant tension, squeeze at the bottom. Stay tall." },
-  { id: "g_mrow", n: "Machine Row — Chest Pad", s: 3, r: "10–12", rg: [10, 12], t: "wr", tag: "pull",
-    cue: "Any row with a chest pad. Squeeze the blades, 1 sec hold. Pad takes the spinal load." },
-  { id: "g_sapd", n: "Half-Kneeling Straight-Arm Pulldown", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "pull",
-    cue: "Half-kneeling at a high cable, arms long, sweep down to the hips. Ribs stay DOWN — if you arch, it's too heavy. Lats without the low back." },
-  { id: "g_cy", n: "Cable Y-Raise", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "push", ss: "1a",
-    cue: "Superset with laterals. Low cables crossed, raise up and out into a Y. Delts plus lower trap. Covers the overhead pressing gap." },
-  { id: "g_latraise", n: "Cable Lateral Raise", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "push", ss: "1b",
-    cue: "Cable at hand height, lean into the stack, lead with the elbow." },
-  { id: "g_ccurl", n: "Cable Curl", s: 3, r: "10–15", rg: [10, 15], t: "wr", tag: "arms", ss: "2a",
-    cue: "Superset with OH extensions. Elbows still, full squeeze." },
-  { id: "g_ohext", n: "Cable OH Tricep Ext — Half-Kneeling", s: 3, r: "10–15", rg: [10, 15], t: "wr", tag: "arms", ss: "2b",
-    cue: "Ribs DOWN. Long head stretch." },
-  ANT_L,
-  PALLOF,
-  SCALF,
-  TIB,
-];
-
-// ─── GYM 4 — VOLUME B (Back/Arms + Quads/Hamstrings) ───
-const GYM_4 = [
-  SQUAT_L,
-  { id: "g_rhyper", n: "Single-Leg Reverse Hyper", s: 3, r: "12 each", rg: [10, 15], t: "r", tag: "lower", side: true,
-    cue: "Hips on the pad, swing ONE leg up to neutral only — never past. Glute and erector work, and the lowering gently decompresses the lumbar spine. LEFT FIRST." },
-  { id: "g_sllegcurl", n: "Single-Leg Lying Leg Curl", s: 3, r: "10–12 each", rg: [10, 12], t: "wr", tag: "lower", side: true,
-    cue: "One leg at a time so the left can't hide behind the right. Stop the set on any cramp. LEFT FIRST." },
-  { id: "g_ngpd", n: "Neutral-Grip Lat Pulldown", s: 3, r: "8–12", rg: [8, 12], t: "wr", tag: "pull",
-    cue: "Thighs locked under the pad, slight lean back, pull to the upper chest." },
-  { id: "g_hrow", n: "Machine High Row", s: 3, r: "10–12", rg: [10, 12], t: "wr", tag: "pull",
-    cue: "Chest on the pad, pull down and back. Upper back thickness. If your gym doesn't have one, chest-supported row again." },
-  PUSH_L,
-  { id: "g_incfly", n: "Incline Cable Fly", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "push",
-    cue: "Bench at 30 between two low cables. Back stays on the bench the whole time." },
-  { id: "g_rdelt", n: "Chest-Supported Rear Delt Raise", s: 3, r: "15–20", rg: [15, 20], t: "wr", tag: "pull", ss: "1a",
-    cue: "Superset with Trap 3. Chest on an incline bench, light DBs, squeeze the rear delts." },
-  { id: "g_trap3", n: "Trap 3 Raise", s: 2, r: "10–12", rg: [10, 12], t: "wr", tag: "pull", side: true, ss: "1b",
-    cue: "Chest on an incline bench, one arm at ~135 degrees (a Y), thumb up. Draw the blade DOWN. Your direct rib flare tool. LEFT FIRST." },
-  { id: "g_hammer", n: "Hammer Curl — Seated", s: 3, r: "10–12", rg: [10, 12], t: "wr", tag: "arms", ss: "2a",
-    cue: "Superset with pushdowns. Seated, back against an upright bench." },
-  { id: "g_sapush", n: "Single-Arm Cable Pushdown", s: 3, r: "12–15", rg: [12, 15], t: "wr", tag: "arms", ss: "2b",
-    cue: "Reverse or neutral grip, elbow pinned. Stand tall." },
-  LAT_L,
-  CLIFT,
-  SCALF,
-];
-
-const PROGRAM = {
-  rev: REV,
-  name: "The Rebuild",
-  morning: { name: "Morning Reset", sub: "Daily · ~8 min · within 30 min of waking", ex: MORNING },
-  home: {
-    "Home A — Glute & Hip": { sub: "Bands + blocks · ~25 min", ex: HOME_A },
-    "Home B — Core & Ribs": { sub: "Bands + blocks · ~25 min", ex: HOME_B },
-  },
-  gym: {
-    "Gym 1 — Strength A": { sub: "Chest + back heavy · squat ladder · nerve check · ~80 min", ex: GYM_1 },
-    "Gym 2 — Strength B": { sub: "Pull-ups + DB press · glutes, hamstrings, back ext · ~80 min", ex: GYM_2 },
-    "Gym 3 — Volume A": { sub: "Machine chest/back volume · split squat · ~75 min", ex: GYM_3 },
-    "Gym 4 — Volume B": { sub: "Back/arms volume · squat ladder · hamstrings · ~75 min", ex: GYM_4 },
-  },
-  prep: GYM_PREP,
-  week: [
-    ["Mon", "Gym 1"], ["Tue", "Home A"], ["Wed", "Gym 2"], ["Thu", "Home B"],
-    ["Fri", "Gym 3"], ["Sat", "Gym 4"], ["Sun", "Home A or B + long walk"],
-  ],
-  weekNote: "Morning Reset every day, including gym days. The 4th home session is the Sunday one plus whichever you missed. If Fri→Sat back-to-back flares you, move Gym 4 to Sunday.",
-  phases: [
-    { wk: 2, name: "Re-entry", rir: "Upper 3–4 RIR · 2nd exercise per muscle = 2 sets · Lower: L1–L2", note: "Injection masking window, and you are coming off a long layoff. Full exercise list, but cap the second exercise for each muscle at 2 sets. Soreness from a volume jump is real and it will muddy your next-day back read." },
-    { wk: 6, name: "Build", rir: "Upper 2 RIR · all sets as written · Lower: earn levels", note: "Double progression on upper body. Lower body climbs one level at a time on next-day data." },
-    { wk: 999, name: "Grow", rir: "Upper 1–2 RIR · Lower: 3 RIR always", note: "Upper body can get after it. Lower body never goes near failure until cleared for loaded work." },
-  ],
-  principles: [
-    "Next-day response is the only vote that counts. How a set felt in the moment means almost nothing — especially with steroid on board.",
-    "Watch WHERE the leg pain is, not just how bad. Pain retreating up the leg toward the spine (centralizing) is improvement even if it's intense. Pain spreading further down is worsening even if it's mild.",
-    "One thing changes at a time. Level up one ladder, hold the rest, see what tomorrow says.",
-    "Upper body is where you can push. Every upper exercise here keeps your spine supported or neutral, so effort there is cheap for your back.",
-    "Double progression: hit the top of the rep range on every set with good form, then add the smallest jump in weight.",
-    "Never pick dumbbells up off the floor with a hinge. Rack height, or squat down with a vertical torso. Most gym back tweaks happen between sets.",
-    "Skipping something that spikes you is data, not failure. Log it and move on.",
-  ],
-  earnBack: [
-    { n: "Axial loading (squats with pads/bar, overhead press, DBs in hand for legs, carries)", how: "Spine doc or PT clearance. Then light, and only after the squat ladder is at L5 and stable." },
-    { n: "Loaded hinging (RDLs, deadlifts, loaded back extension)", how: "Clearance + Back Extension ladder at L4 for 2+ weeks of green." },
-    { n: "Loaded spinal flexion (crunches, hanging leg raises, cable crunches)", how: "Possibly never needed. Anterior core ladder does the job without it." },
-    { n: "Seated leg extension / seated leg curl", how: "Retest in a few months — hip-flexed + knee-straight reproduces the slump test." },
-    { n: "Impact (running, jumping)", how: "Clearance. Then pogo hops before anything else." },
-    { n: "Golf", how: "Last thing back. Requires full rotation tolerance, loaded flexion tolerance, and months of clean data. Not this season." },
-  ],
-  redFlags: [
-    "New or worsening weakness in the left leg or foot",
-    "Can't do a single-leg calf raise on the left",
-    "Numbness in the groin, inner thighs, or 'saddle' area",
-    "Any new bladder or bowel change (retention, leaking, can't tell when you need to go)",
-  ],
+const weekSets = (ex, wk) => {
+  const W = WEEKS[Math.max(0, Math.min(PROGRAM_WEEKS, wk) - 1)];
+  let s = Math.max(1, Math.ceil(ex.s * W.mult));
+  if (ex.prim && W.primPlus) s += W.primPlus;
+  if (ex.t === "lr") s = 1;
+  return s;
 };
+
+const SCHEDULE = [
+  ["Mon", "Chest & Triceps"], ["Tue", "Back & Biceps"], ["Wed", "Legs — Quads & Adductors (short AM rehab)"],
+  ["Thu", "Rest — rehab + 30 min walk"], ["Fri", "Shoulders & Arms"], ["Sat", "Glutes, Hamstrings & Hips (short AM rehab)"], ["Sun", "Rest — rehab + walk"],
+];
+
+const RULES = [
+  "The program doesn't change for 8 weeks. Same exercises, same order. The only allowed change is the built-in swap when equipment is taken or missing.",
+  "Morning rehab every day, rest days included. 20 minutes, same order, before your phone gets you. If you miss it in the morning, do it before bed. Never skip two days in a row.",
+  "Missed a lift day? Do it the next day and push the rest back. Never cram two lift days into one.",
+  "Double progression: hit the top of the rep range on every set with clean form, then add the smallest weight jump.",
+  "Next-day response still governs the legs. A 'worse' morning after a leg day = that leg day repeats at the same weights next week.",
+  "Never pick dumbbells up off the floor with a hinge. Rack height, or squat down with a vertical torso.",
+];
+
+const EARN_BACK = [
+  { n: "Book a follow-up with the spine group", how: "The shot held, but nobody has looked at you since. That visit is how the list below starts opening up. Ask specifically about loaded hinging, overhead pressing, and axial loading (pendulum/hack squat, DBs in hand)." },
+  { n: "Loaded hip thrusts (Smith, barbell, machine)", how: "Your call to leave them out. Glutes get trained through cable hip extensions, reverse hypers and step-ups instead. Revisit after the 8 weeks if you want them." },
+  { n: "Overhead pressing", how: "In the program as seated, back-supported DB press only — your call, since you've been doing it without symptoms. Standing barbell OHP waits for clearance." },
+  { n: "Loaded spinal flexion — crunches, cable crunches, sit-ups, full hanging leg raises", how: "Still off. Your abs get trained through anti-extension and anti-rotation work instead, which is also what protects the disc. Ask about it at the follow-up." },
+  { n: "Axial loading — hack/pendulum squat, DB split squats, carries", how: "Clearance + a clean 8 weeks of next-day data on the leg days." },
+  { n: "Loaded hinging (RDLs, deadlifts)", how: "Your call — you said you don't want much hinging. Not required for a great physique." },
+  { n: "Golf", how: "Last thing back. Needs rotation tolerance, loaded flexion tolerance, and months of clean data." },
+];
+
+const RED_FLAGS = [
+  "New or worsening weakness in the left leg or foot",
+  "Can't do a single-leg calf raise on the left",
+  "Numbness in the groin, inner thighs, or 'saddle' area",
+  "Any new bladder or bowel change (retention, leaking, can't tell when you need to go)",
+];
 
 const REACH = [
   { k: 0, l: "None" }, { k: 1, l: "Back only" }, { k: 2, l: "Buttock" },
@@ -349,8 +327,8 @@ const REACH = [
 
 const { useState, useEffect, useRef } = React;
 
-// ═══ STORAGE (new DB so the old v11 data stays untouched) ═══
-const DB_NAME = "IronLogV2", DB_STORE = "appdata";
+// ═══ STORAGE (own DB — v2 data stays untouched) ═══
+const DB_NAME = "IronLogV3", DB_STORE = "appdata";
 const openDB = () => new Promise((res, rej) => {
   const q = indexedDB.open(DB_NAME, 1);
   q.onupgradeneeded = (e) => e.target.result.createObjectStore(DB_STORE);
@@ -376,7 +354,7 @@ const dbGet = async (k) => {
   });
 };
 
-// ═══ DATES (local time — the old build used UTC and rolled to tomorrow after 8pm) ═══
+// ═══ DATES (local time) ═══
 const pad2 = (n) => String(n).padStart(2, "0");
 const ymd = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
 const today = () => ymd(new Date());
@@ -386,20 +364,15 @@ const daysBetween = (a, b) => Math.round((parseD(b) - parseD(a)) / 864e5);
 const fmtD = (s) => parseD(s).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 const fmtShort = (s) => { const d = parseD(s); return (d.getMonth() + 1) + "/" + d.getDate(); };
 const fmtT = (t) => Math.floor(t / 60) + ":" + pad2(t % 60);
-const weekStart = (s) => { const d = parseD(s); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return ymd(d); };
-const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const nextMonday = () => { const d = new Date(); const add = (8 - d.getDay()) % 7 || 7; d.setDate(d.getDate() + (d.getDay() === 1 ? 0 : add)); return ymd(d); };
 
 // ═══ THEME ═══
 const C = {
   bg: "#14171b", cd: "#1d2127", cd2: "#23282f", bd: "#2c323a", ac: "#d4a04a", aD: "rgba(212,160,74,0.14)",
   tx: "#ecede8", mt: "#8b8f96", ip: "#262b33", gr: "#5ec98e", yl: "#e8b04a", rd: "#e86060", bl: "#70b8e0", pu: "#b58ee0", or: "#e08a5a",
 };
-const TAGC = { lower: C.ac, push: C.or, pull: C.bl, core: C.gr, arms: C.pu, nerve: C.rd, hip: C.ac, mobility: C.bl, prep: C.mt };
-const LIGHTS = [
-  { s: "G", c: C.gr, l: "Clean" },
-  { s: "Y", c: C.yl, l: "Some symptoms" },
-  { s: "R", c: C.rd, l: "Sharp / leg" },
-];
+const TAGC = { lower: C.ac, push: C.or, pull: C.bl, core: C.gr, arms: C.pu, nerve: C.rd, hip: C.ac, mobility: C.bl };
+const LIGHTS = [{ s: "G", c: C.gr, l: "Clean" }, { s: "Y", c: C.yl, l: "Some symptoms" }, { s: "R", c: C.rd, l: "Sharp / leg" }];
 const MONO = "'JetBrains Mono', monospace";
 const S = {
   card: { background: C.cd, borderRadius: 12, border: "1px solid " + C.bd, padding: 14, marginBottom: 12 },
@@ -411,32 +384,25 @@ const S = {
   pill: (c) => ({ fontFamily: MONO, fontSize: 10, fontWeight: 700, color: c, background: c + "22", padding: "2px 7px", borderRadius: 4, whiteSpace: "nowrap" }),
   small: { fontSize: 12, color: C.mt, lineHeight: 1.5 },
 };
+const toastS = { position: "fixed", top: "calc(14px + env(safe-area-inset-top,0px))", left: "50%", transform: "translateX(-50%)", background: C.ac, color: "#111", padding: "9px 18px", borderRadius: 8, fontWeight: 800, fontSize: 13, zIndex: 50, boxShadow: "0 6px 20px rgba(0,0,0,.4)", whiteSpace: "nowrap" };
 
 // ═══ HELPERS ═══
-const allLists = (p) => {
-  const out = [p.morning.ex, p.prep];
-  Object.values(p.home).forEach((s) => out.push(s.ex));
-  Object.values(p.gym).forEach((s) => out.push(s.ex));
-  return out;
-};
-const findEx = (p, id) => { for (const l of allLists(p)) for (const e of l) if (e.id === id) return e; return null; };
-const resolveEx = (ex, idx) => {
-  if (!ex.lv) return { ...ex, isLv: false };
-  const i = Math.max(0, Math.min(idx || 0, ex.lv.length - 1));
-  return { ...ex.lv[i], id: ex.id, tag: ex.tag, side: ex.side, parentName: ex.n, lvIdx: i, lvCount: ex.lv.length, isLv: true, ladder: ex.lv };
-};
-const hasWork = (e) => !!e && (e.done || (e.sets || []).some((s) => s && (s.r || s.w || s.l || s.rr)));
 const workSets = (e) => (e && e.sets ? e.sets.filter((s) => s && (s.r || s.l || s.rr)) : []);
+const hasWork = (e) => !!e && (e.done || workSets(e).length > 0);
 const e1rm = (w, r) => (w > 0 && r > 0 ? w * (1 + r / 30) : 0);
+const painColor = (v) => (v >= 6 ? C.rd : v >= 4 ? C.yl : C.gr);
+const weekOf = (start, date) => { const d = daysBetween(start, date); return d < 0 ? 0 : Math.floor(d / 7) + 1; };
+const rehabVer = (ex, wk) => ({ ...(wk >= 5 ? ex.p2 : ex.p1), id: ex.id, tag: ex.tag, side: ex.side });
+const dayForDate = (date) => DAYS.find((d) => d.dow === parseD(date).getDay()) || null;
+const isLegDate = (date) => { const d = dayForDate(date); return !!(d && d.leg); };
+const rehabFor = (date) => (isLegDate(date) ? REHAB.filter((e) => e.legKeep) : REHAB);
+const rehabOk = (rd, date) => { const L = rehabFor(date); return L.filter((e) => rd[e.id]).length >= Math.ceil(L.length * 0.8); };
 
 // ═══ READINESS ═══
-const readiness = (checkins, date, settings) => {
+const readiness = (checkins, date) => {
   const ci = checkins[date];
-  const injDays = settings.injDate ? daysBetween(settings.injDate, date) : 99;
-  const inj = injDays >= 0 && injDays < 7;
-  const injUntil = settings.injDate ? addDays(settings.injDate, 7) : null;
-  if (!ci) return { st: "none", inj, injUntil };
-  if ((ci.flags || []).some(Boolean) || ci.calf === false) return { st: "er", inj, injUntil, ci };
+  if (!ci) return { st: "none" };
+  if ((ci.flags || []).some(Boolean) || ci.calf === false) return { st: "er", ci };
   const prevDates = Object.keys(checkins).filter((d) => d < date).sort();
   const prev = prevDates.length ? checkins[prevDates[prevDates.length - 1]] : null;
   const periph = !!prev && ci.reach > prev.reach;
@@ -446,27 +412,24 @@ const readiness = (checkins, date, settings) => {
   if (ci.pain >= 6) st = "red";
   else if (ci.pain >= 4 || periph || jump) st = "yellow";
   let redRun = 0;
-  for (let i = 0; i < 7; i++) {
-    const c = checkins[addDays(date, -i)];
-    if (c && c.pain >= 6) redRun++; else break;
-  }
-  return { st, inj, injUntil, ci, prev, periph, central, jump, redRun };
+  for (let i = 0; i < 7; i++) { const c = checkins[addDays(date, -i)]; if (c && c.pain >= 6) redRun++; else break; }
+  return { st, ci, prev, periph, central, jump, redRun };
 };
 const RD = {
-  green: { c: C.gr, t: "GREEN", rule: "Full session as written. Ladders can level up if they've earned it." },
-  yellow: { c: C.yl, t: "YELLOW", rule: "Train, but: lower-body ladders auto-drop one level, upper body leaves one extra rep in the tank, skip the finishers. Home sessions are fine." },
-  red: { c: C.rd, t: "RED", rule: "No gym. Morning Reset, walks, and the breathing items from Home B. That's the whole job today." },
-  er: { c: C.rd, t: "STOP", rule: "" },
-  none: { c: C.mt, t: "NO CHECK-IN", rule: "Do the check-in first. It takes 20 seconds and it decides what today looks like." },
+  green: { c: C.gr, t: "GREEN", rule: "Train as written." },
+  yellow: { c: C.yl, t: "YELLOW", rule: "Upper days as written. Leg days: same weights as last time, no increases, stop 3 reps short. Rehab as normal." },
+  red: { c: C.rd, t: "RED", rule: "No leg day today. Upper day only if the leg doesn't get worse during the first exercise — otherwise rehab and a walk, and that's the win." },
+  none: { c: C.mt, t: "NO CHECK-IN", rule: "20 seconds. Do it before the rehab." },
 };
 
 // ═══ SMALL COMPONENTS ═══
 function LineChart({ series, labels, max, min, h }) {
-  const W = 320, H = h || 130, P = 22;
+  const W = 320, H = h || 130, P = 26;
   const n = labels.length;
   if (n < 2) return <div style={{ ...S.small, padding: "18px 0", textAlign: "center" }}>Need at least 2 data points.</div>;
-  const lo = min !== undefined ? min : 0;
-  const hi = max !== undefined ? max : Math.max(1, ...series.flatMap((s) => s.vals.filter((v) => v !== null)));
+  const all = series.flatMap((s) => s.vals.filter((v) => v !== null && v !== undefined));
+  const lo = min !== undefined ? min : Math.min(0, ...all);
+  const hi = max !== undefined ? max : Math.max(lo + 1, ...all);
   const x = (i) => P + (i * (W - P - 8)) / (n - 1);
   const y = (v) => H - 18 - ((v - lo) / (hi - lo || 1)) * (H - 30);
   const ticks = [lo, Math.round((lo + hi) / 2), hi];
@@ -506,66 +469,68 @@ function Legend({ items }) {
   );
 }
 
-function Cue({ text, extra }) {
-  return (
-    <div style={{ fontSize: 12.5, color: "#b9b6ae", lineHeight: 1.55, padding: "9px 11px", background: "rgba(212,160,74,0.07)", borderRadius: 7, marginTop: 8 }}>
-      {text}
-      {extra}
-    </div>
-  );
+function Cue({ text }) {
+  return <div style={{ fontSize: 12.5, color: "#b9b6ae", lineHeight: 1.55, padding: "9px 11px", background: "rgba(212,160,74,0.07)", borderRadius: 7, marginTop: 8 }}>{text}</div>;
 }
 
-function Scale({ value, onChange, max, colorFor }) {
+function Scale({ value, onChange, max }) {
   const vals = [];
   for (let i = 0; i <= max; i++) vals.push(i);
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(" + (max + 1) + ", 1fr)", gap: 3 }}>
       {vals.map((v) => {
-        const on = value === v, c = colorFor(v);
+        const on = value === v, c = painColor(v);
         return <button key={v} onClick={() => onChange(v)} style={{ padding: "9px 0", borderRadius: 6, border: "1px solid " + (on ? c : C.bd), background: on ? c + "33" : C.ip, color: on ? c : C.mt, fontWeight: 800, fontSize: 13, fontFamily: MONO }}>{v}</button>;
       })}
     </div>
   );
 }
-const painColor = (v) => (v >= 6 ? C.rd : v >= 4 ? C.yl : C.gr);
 
-// ═══ CHECK-IN FORM ═══
-function CheckIn({ initial, onSave, onCancel }) {
-  const [f, setF] = useState(initial || { pain: null, back: null, reach: null, calf: null, flags: [false, false, false, false], note: "" });
+// ═══ CHECK-IN ═══
+function CheckIn({ initial, onSave, onCancel, weighDay }) {
+  const [f, setF] = useState(initial || { pain: null, back: null, reach: null, calf: null, flags: [false, false, false, false], note: "", bw: "", waist: "" });
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const ready = f.pain !== null && f.back !== null && f.reach !== null && f.calf !== null;
   return (
     <div style={{ ...S.card, borderColor: C.ac }}>
       <div style={S.sec}>Morning check-in</div>
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Left leg pain right now</div>
-      <Scale value={f.pain} onChange={(v) => set("pain", v)} max={10} colorFor={painColor} />
+      <Scale value={f.pain} onChange={(v) => set("pain", v)} max={10} />
       <div style={{ fontSize: 13, fontWeight: 700, margin: "14px 0 6px" }}>Low back pain</div>
-      <Scale value={f.back} onChange={(v) => set("back", v)} max={10} colorFor={painColor} />
-      <div style={{ fontSize: 13, fontWeight: 700, margin: "14px 0 2px" }}>How far down does it go?</div>
-      <div style={{ ...S.small, marginBottom: 6 }}>Furthest point you feel it. This matters more than the number.</div>
+      <Scale value={f.back} onChange={(v) => set("back", v)} max={10} />
+      <div style={{ fontSize: 13, fontWeight: 700, margin: "14px 0 6px" }}>How far down the leg does it go?</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5 }}>
         {REACH.map((r) => {
           const on = f.reach === r.k, c = r.k >= 4 ? C.rd : r.k >= 3 ? C.yl : C.gr;
           return <button key={r.k} onClick={() => set("reach", r.k)} style={{ padding: "9px 4px", borderRadius: 7, border: "1px solid " + (on ? c : C.bd), background: on ? c + "26" : C.ip, color: on ? c : C.mt, fontWeight: 700, fontSize: 12 }}>{r.l}</button>;
         })}
       </div>
-      <div style={{ fontSize: 13, fontWeight: 700, margin: "14px 0 6px" }}>Left single-leg calf raise — can you do one?</div>
+      <div style={{ fontSize: 13, fontWeight: 700, margin: "14px 0 6px" }}>Left single-leg calf raise — normal?</div>
       <div style={{ display: "flex", gap: 6 }}>
         {[[true, "Yes, normal", C.gr], [false, "No / weak", C.rd]].map(([v, l, c]) => (
           <button key={l} onClick={() => set("calf", v)} style={{ flex: 1, padding: 10, borderRadius: 8, border: "1px solid " + (f.calf === v ? c : C.bd), background: f.calf === v ? c + "26" : C.ip, color: f.calf === v ? c : C.mt, fontWeight: 800, fontSize: 13 }}>{l}</button>
         ))}
       </div>
       <div style={{ fontSize: 13, fontWeight: 700, margin: "14px 0 6px", color: C.rd }}>Red flags — tick ONLY if true</div>
-      {PROGRAM.redFlags.filter((_, i) => i !== 1).map((t, j) => {
-        const i = j >= 1 ? j + 1 : j;
+      {[0, 2, 3].map((i) => {
         const on = f.flags[i];
         return (
           <button key={i} onClick={() => setF((p) => { const fl = [...p.flags]; fl[i] = !fl[i]; return { ...p, flags: fl }; })} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", padding: "9px 10px", marginBottom: 4, borderRadius: 8, border: "1px solid " + (on ? C.rd : C.bd), background: on ? "rgba(232,96,96,0.15)" : C.ip, color: on ? C.rd : C.tx, fontSize: 12.5, fontWeight: 600 }}>
-            <span style={{ fontSize: 16 }}>{on ? "☑" : "☐"}</span>{t}
+            <span style={{ fontSize: 16 }}>{on ? "☑" : "☐"}</span>{RED_FLAGS[i]}
           </button>
         );
       })}
-      <textarea value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="Note (sleep, yesterday's activity, what you think caused it)" style={{ ...S.inp, textAlign: "left", fontFamily: "Outfit, sans-serif", fontWeight: 500, fontSize: 13, minHeight: 54, marginTop: 10, resize: "vertical" }} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Bodyweight (lb)</div>
+          <input inputMode="decimal" value={f.bw || ""} onChange={(e) => set("bw", e.target.value)} placeholder="optional" style={S.inp} />
+        </div>
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4, color: weighDay ? C.ac : C.tx }}>{"Waist (in)" + (weighDay ? " — today" : "")}</div>
+          <input inputMode="decimal" value={f.waist || ""} onChange={(e) => set("waist", e.target.value)} placeholder={weighDay ? "Mondays" : "optional"} style={{ ...S.inp, borderColor: weighDay ? C.ac : C.bd }} />
+        </div>
+      </div>
+      <textarea value={f.note || ""} onChange={(e) => set("note", e.target.value)} placeholder="Note (sleep, what you did yesterday)" style={{ ...S.inp, textAlign: "left", fontFamily: "Outfit, sans-serif", fontWeight: 500, fontSize: 13, minHeight: 50, marginTop: 10, resize: "vertical" }} />
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
         {onCancel && <button onClick={onCancel} style={{ ...S.ghost, flex: 1 }}>Cancel</button>}
         <button disabled={!ready} onClick={() => onSave(f)} style={{ ...S.btn, flex: 2, opacity: ready ? 1 : 0.4 }}>Save check-in</button>
@@ -574,114 +539,79 @@ function CheckIn({ initial, onSave, onCancel }) {
   );
 }
 
-// ═══ ER BANNER ═══
 function ERBanner() {
   return (
     <div style={{ background: "rgba(232,96,96,0.16)", border: "2px solid " + C.rd, borderRadius: 12, padding: 16, marginBottom: 12 }}>
       <div style={{ fontFamily: MONO, fontWeight: 800, color: C.rd, letterSpacing: 2, fontSize: 13, marginBottom: 8 }}>ER NOW — NOT WAIT-AND-SEE</div>
-      <div style={{ fontSize: 14, lineHeight: 1.55, color: C.tx }}>
-        You logged a red-line sign. With a known L5-S1 extrusion and central stenosis, new weakness, a failed left calf raise, saddle numbness, or bladder/bowel changes can mean the nerve compression has escalated, and some of these are time-critical. Go to the ER, or call 911 if it's getting worse fast. Then call the Lafayette spine group.
-      </div>
-      <div style={{ ...S.small, marginTop: 8 }}>Logged it by mistake? Edit the check-in below.</div>
+      <div style={{ fontSize: 14, lineHeight: 1.55 }}>You logged a red-line sign. With a known L5-S1 extrusion and central stenosis, new weakness, a failed left calf raise, saddle numbness, or bladder/bowel changes can mean the compression has escalated, and some of these are time-critical. Go to the ER, or call 911 if it's getting worse fast. Then call the Lafayette spine group.</div>
+      <div style={{ ...S.small, marginTop: 8 }}>Logged it by mistake? Edit the check-in.</div>
     </div>
   );
 }
 
-// ═══ CHECKLIST ITEM (morning / home / warm-up) ═══
-function CheckItem({ ex, entry, onToggle, open, onOpen, levelCtl, status, locked }) {
-  const done = entry && entry.done;
+// ═══ REHAB ITEM ═══
+function RehabItem({ ex, done, onToggle, open, onOpen }) {
   const c = TAGC[ex.tag] || C.ac;
   return (
     <div style={{ background: done ? "rgba(94,201,142,0.07)" : C.cd, borderRadius: 10, border: "1px solid " + (done ? "rgba(94,201,142,0.35)" : C.bd), borderLeft: "3px solid " + c, padding: "11px 12px", marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <button onClick={locked ? undefined : onToggle} style={{ background: "none", border: "none", fontSize: 22, color: done ? C.gr : C.mt, padding: 0, width: 26, flexShrink: 0 }}>{done ? "✔" : "○"}</button>
+        <button onClick={onToggle} style={{ background: "none", border: "none", fontSize: 22, color: done ? C.gr : C.mt, padding: 0, width: 26, flexShrink: 0 }}>{done ? "✔" : "○"}</button>
         <div style={{ flex: 1, minWidth: 0 }} onClick={onOpen}>
-          {ex.isLv && <div style={{ fontSize: 10, color: C.mt, fontFamily: MONO, letterSpacing: 1 }}>{ex.parentName.toUpperCase()}</div>}
           <div style={{ fontWeight: 700, fontSize: 14, color: done ? C.gr : C.tx }}>{ex.n}</div>
           <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 3, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 11.5, color: C.mt, fontFamily: MONO }}>{ex.s} x {ex.r}</span>
+            <span style={{ fontSize: 11.5, color: C.mt, fontFamily: MONO }}>{ex.r}</span>
             {ex.side && <span style={S.pill(C.ac)}>LEFT FIRST</span>}
-            {ex.isLv && <span style={S.pill(C.bl)}>{"L" + (ex.lvIdx + 1) + "/" + ex.lvCount}</span>}
           </div>
         </div>
         <button onClick={onOpen} style={{ background: "none", border: "1px solid " + C.bd, color: open ? C.ac : C.mt, borderRadius: 6, width: 28, height: 28, fontWeight: 800, flexShrink: 0 }}>?</button>
       </div>
-      {status}
-      {open && <Cue text={ex.cue} extra={levelCtl} />}
+      {open && <Cue text={ex.cue} />}
     </div>
   );
 }
 
-// ═══ LEVEL CONTROLS ═══
-function LevelCtl({ ex, cur, setLevel }) {
-  const lad = ex.ladder;
-  return (
-    <div style={{ marginTop: 10, borderTop: "1px solid " + C.bd, paddingTop: 8 }}>
-      {ex.unlock && <div style={{ fontSize: 11.5, color: C.bl, marginBottom: 8 }}><b>Unlock next level when:</b> {ex.unlock}</div>}
-      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-        {lad.map((l, i) => (
-          <button key={i} onClick={() => setLevel(i)} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", textAlign: "left", padding: "6px 8px", borderRadius: 6, border: "1px solid " + (i === cur ? C.ac : "transparent"), background: i === cur ? C.aD : "transparent", color: i === cur ? C.ac : i < cur ? C.gr : C.mt, fontSize: 12, fontWeight: 600 }}>
-            <span>{"L" + (i + 1) + "  " + l.n}</span>
-            {l.clr && <span style={S.pill(C.rd)}>NEEDS CLEARANCE</span>}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ═══ LADDER STATUS LINE ═══
-function LadderStatus({ st, next }) {
-  if (!st) return null;
-  const m = {
-    ready: [C.gr, "▲ Earned it: try L" + (st.cur + 2) + " (" + (next ? next.n : "") + ") next time. Tap ? to change."],
-    need: [C.mt, "Log " + st.n + " more session" + (st.n > 1 ? "s" : "") + " at this level before moving up."],
-    pending: [C.bl, "Waiting on next-day check before it can level up."],
-    hold: [C.yl, "Hold here — a recent session had a worse next-day or a red set."],
-    inj: [C.yl, "Injection window — no level-ups until " + (st.until ? fmtD(st.until) : "day 7") + "."],
-    clr: [C.rd, "Next level needs clearance from your spine doc or PT."],
-    top: [C.gr, "Top of this ladder."],
-  }[st.kind];
-  if (!m) return null;
-  return <div style={{ fontSize: 11.5, color: m[0], marginTop: 6, fontWeight: 600 }}>{m[1]}</div>;
-}
-
-// ═══ GYM EXERCISE CARD ═══
-function ExCard({ ex, entry, prev, locked, open, onOpen, onSet, onAddRow, onRemRow, levelCtl, status, yellowDrop }) {
-  const c = ex.ss ? (ex.ss.slice(-1) === "a" ? C.ac : C.bl) : (TAGC[ex.tag] || C.ac);
+// ═══ LIFT CARD ═══
+function ExCard({ ex, nSets, entry, prev, locked, open, onOpen, onSet, onAddRow, onRemRow, swapped, onSwap, deload, legCaution }) {
+  const c = ex.ss ? (ex.ss === "a" ? C.ac : C.bl) : (TAGC[ex.tag] || C.ac);
   const sets = (entry && entry.sets) || [];
-  const rows = Math.max(ex.s, sets.length);
+  const rows = Math.max(nSets, sets.length);
   const t = ex.t;
+  const show = swapped && ex.alt ? { n: ex.alt.n, cue: ex.alt.cue } : { n: ex.n.replace(/^SS: /, ""), cue: ex.cue };
   let hint = null;
-  if (prev && prev.length && ex.rg) {
+  if (prev && prev.length) {
     const ws = prev.filter((s) => s.r);
-    const allTop = ws.length >= ex.s && ws.every((s) => Number(s.r) >= ex.rg[1] && s.st !== "Y" && s.st !== "R");
-    if (allTop) hint = [C.gr, t === "wr" ? "▲ Hit the top of the range last time — add the smallest weight jump." : "▲ Top of the range last time — move up the ladder or slow the tempo."];
-    else if (t === "wr") {
-      const best = ws.reduce((b, s) => (e1rm(+s.w, +s.r) > e1rm(+b.w, +b.r) ? s : b), ws[0] || { w: 0, r: 0 });
-      if (best) hint = [C.mt, "Beat last time: best set " + (best.w || "BW") + " x " + best.r + ". Same weight, more reps."];
+    if (deload) hint = [C.bl, "Deload: same weights as last time, fewer sets, nothing hard."];
+    else if (legCaution) hint = [C.yl, "Yellow day: match last time's weights, no increases."];
+    else if (ex.rg && ws.length) {
+      const allTop = ws.length >= Math.min(nSets, ws.length) && ws.every((s) => Number(s.r) >= ex.rg[1] && s.st !== "Y" && s.st !== "R");
+      if (allTop) hint = [C.gr, t === "wr" ? "▲ Top of the range on every set last time — add the smallest weight jump." : "▲ Top of the range last time — slow the lowering or add a pause."];
+      else if (t === "wr") {
+        const best = ws.reduce((b, s) => (e1rm(+s.w, +s.r) > e1rm(+b.w, +b.r) ? s : b), ws[0]);
+        hint = [C.mt, "Beat last time: best set " + (best.w || "BW") + " x " + best.r + ". Same weight, more reps."];
+      }
     }
   }
   const cols = t === "wr" ? "28px 1fr 1fr 96px" : t === "lr" ? "28px 1fr 1fr" : "28px 1fr 96px";
+  const H = (txt, col) => <span style={{ fontSize: 9, color: col || C.mt, fontFamily: MONO, textAlign: "center" }}>{txt}</span>;
   return (
-    <div style={{ background: C.cd, borderRadius: 11, border: "1px solid " + C.bd, borderLeft: "3px solid " + c, padding: "12px 12px", marginBottom: 10 }}>
+    <div style={{ background: C.cd, borderRadius: 11, border: "1px solid " + C.bd, borderLeft: "3px solid " + c, padding: 12, marginBottom: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
         <div style={{ minWidth: 0, flex: 1 }} onClick={onOpen}>
-          {ex.isLv && <div style={{ fontSize: 10, color: C.mt, fontFamily: MONO, letterSpacing: 1 }}>{ex.parentName.toUpperCase()}</div>}
-          <div style={{ fontWeight: 800, fontSize: 14.5 }}>{ex.n.replace(/^SS: /, "")}</div>
+          <div style={{ fontWeight: 800, fontSize: 14.5 }}>{show.n}</div>
           <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 11.5, color: C.mt, fontFamily: MONO }}>{ex.s} x {ex.r}</span>
+            <span style={{ fontSize: 11.5, color: C.mt, fontFamily: MONO }}>{nSets + " x " + ex.r}</span>
+            {ex.prim && <span style={S.pill(C.ac)}>MAIN LIFT</span>}
             {ex.ss && <span style={S.pill(c)}>{"SUPERSET " + ex.ss.toUpperCase()}</span>}
             {ex.side && <span style={S.pill(C.ac)}>LEFT FIRST</span>}
-            {ex.isLv && <span style={S.pill(C.bl)}>{"L" + (ex.lvIdx + 1) + "/" + ex.lvCount}</span>}
-            {yellowDrop && <span style={S.pill(C.yl)}>YELLOW: -1 LEVEL</span>}
-            {ex.clr && <span style={S.pill(C.rd)}>NEEDS CLEARANCE</span>}
+            {swapped && <span style={S.pill(C.pu)}>SWAP</span>}
           </div>
         </div>
         <button onClick={onOpen} style={{ background: "none", border: "1px solid " + C.bd, color: open ? C.ac : C.mt, borderRadius: 6, width: 28, height: 28, fontWeight: 800, flexShrink: 0 }}>?</button>
       </div>
-      {open && <Cue text={ex.cue} extra={levelCtl} />}
-      {status}
+      {open && <>
+        <Cue text={show.cue} />
+        {ex.alt && !locked && <button onClick={onSwap} style={{ ...S.ghost, marginTop: 8, width: "100%", color: C.pu, borderColor: C.pu + "66" }}>{swapped ? "Back to " + ex.n.replace(/^SS: /, "") : "Equipment taken? Swap to " + ex.alt.n}</button>}
+      </>}
       {prev && prev.length > 0 && (
         <div style={{ fontSize: 11, color: C.mt, fontFamily: MONO, marginTop: 6 }}>
           {"Last: " + prev.map((s) => t === "lr" ? ("L" + (s.l || "-") + "/R" + (s.rr || "-")) : ((s.w ? s.w + "x" : "") + (s.r || "-") + (t === "s" ? "s" : ""))).join("  ")}
@@ -690,16 +620,16 @@ function ExCard({ ex, entry, prev, locked, open, onOpen, onSet, onAddRow, onRemR
       {hint && <div style={{ fontSize: 11.5, color: hint[0], marginTop: 4, fontWeight: 600 }}>{hint[1]}</div>}
       <div style={{ display: "grid", gridTemplateColumns: cols, gap: 6, marginTop: 10, alignItems: "center" }}>
         <span />
-        {t === "wr" && <><span style={{ fontSize: 9, color: C.mt, fontFamily: MONO, textAlign: "center" }}>LB</span><span style={{ fontSize: 9, color: C.mt, fontFamily: MONO, textAlign: "center" }}>REPS</span></>}
-        {t === "r" && <span style={{ fontSize: 9, color: C.mt, fontFamily: MONO, textAlign: "center" }}>REPS</span>}
-        {t === "s" && <span style={{ fontSize: 9, color: C.mt, fontFamily: MONO, textAlign: "center" }}>SECONDS</span>}
-        {t === "lr" && <><span style={{ fontSize: 9, color: C.ac, fontFamily: MONO, textAlign: "center" }}>LEFT</span><span style={{ fontSize: 9, color: C.mt, fontFamily: MONO, textAlign: "center" }}>RIGHT</span></>}
-        {t !== "lr" && <span style={{ fontSize: 9, color: C.mt, fontFamily: MONO, textAlign: "center" }}>HOW IT FELT</span>}
+        {t === "wr" && <>{H("LB")}{H("REPS")}</>}
+        {t === "r" && H("REPS")}
+        {t === "s" && H("SECONDS")}
+        {t === "lr" && <>{H("LEFT", C.ac)}{H("RIGHT")}</>}
+        {t !== "lr" && H("HOW IT FELT")}
         {Array.from({ length: rows }).map((_, i) => {
           const s = sets[i] || {}, p = (prev && prev[i]) || {};
           return (
             <React.Fragment key={i}>
-              <span style={{ fontFamily: MONO, fontSize: 11, color: C.mt, textAlign: "center" }}>{i + 1}</span>
+              <span style={{ fontFamily: MONO, fontSize: 11, color: i >= nSets ? C.pu : C.mt, textAlign: "center" }}>{i + 1}</span>
               {t === "wr" && <input inputMode="decimal" disabled={locked} value={s.w || ""} placeholder={p.w || "-"} onChange={(e) => onSet(i, "w", e.target.value)} style={S.inp} />}
               {(t === "wr" || t === "r" || t === "s") && <input inputMode="numeric" disabled={locked} value={s.r || ""} placeholder={p.r || "-"} onChange={(e) => onSet(i, "r", e.target.value)} style={S.inp} />}
               {t === "lr" && <><input inputMode="numeric" disabled={locked} value={s.l || ""} placeholder={p.l || "-"} onChange={(e) => onSet(i, "l", e.target.value)} style={{ ...S.inp, borderColor: C.ac }} /><input inputMode="numeric" disabled={locked} value={s.rr || ""} placeholder={p.rr || "-"} onChange={(e) => onSet(i, "rr", e.target.value)} style={S.inp} /></>}
@@ -714,10 +644,10 @@ function ExCard({ ex, entry, prev, locked, open, onOpen, onSet, onAddRow, onRemR
           );
         })}
       </div>
-      {!locked && (
+      {!locked && t !== "lr" && (
         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-          <button onClick={onAddRow} style={{ ...S.ghost, flex: 1, padding: "6px" }}>+ Set</button>
-          {sets.length > ex.s && <button onClick={onRemRow} style={{ ...S.ghost, padding: "6px 12px" }}>- Set</button>}
+          <button onClick={onAddRow} style={{ ...S.ghost, flex: 1, padding: 6 }}>+ Set</button>
+          {sets.length > nSets && <button onClick={onRemRow} style={{ ...S.ghost, padding: "6px 12px" }}>- Set</button>}
         </div>
       )}
     </div>
@@ -727,32 +657,32 @@ function ExCard({ ex, entry, prev, locked, open, onOpen, onSet, onAddRow, onRemR
 // ═══ APP ═══
 function App() {
   const [screen, setScreen] = useState("loading");
-  const [prog, setProg] = useState(null);
   const [logs, setLogs] = useState({});
   const [done, setDone] = useState({});
   const [nextday, setNextday] = useState({});
   const [checkins, setCheckins] = useState({});
-  const [levels, setLevels] = useState({});
-  const [settings, setSettings] = useState({ injDate: "2026-10-08", startDate: "2026-10-08" });
+  const [rehab, setRehab] = useState({});
+  const [swaps, setSwaps] = useState({});
+  const [settings, setSettings] = useState({ startDate: nextMonday() });
+  const [wt, setWt] = useState({});
   const [view, setView] = useState("today");
   const [date, setDate] = useState(today());
-  const [gymIdx, setGymIdx] = useState(0);
-  const [homeIdx, setHomeIdx] = useState(0);
+  const [dayIdx, setDayIdx] = useState(0);
   const [openK, setOpenK] = useState({});
   const [editCI, setEditCI] = useState(false);
   const [redOverride, setRedOverride] = useState(false);
   const [toast, setToast] = useState(null);
   const [imp, setImp] = useState("");
-  const [chartEx, setChartEx] = useState("g_incdb");
+  const [chartEx, setChartEx] = useState("c_incdb");
   const [tEnd, setTEnd] = useState(null); const [tOpen, setTOpen] = useState(false); const [now, setNow] = useState(Date.now());
-  const [wt, setWt] = useState({});
   const loaded = useRef(false); const tr = useRef();
 
   useEffect(() => { (async () => {
     try {
-      const [p, l, d, nd, ci, lv, st, wtd] = await Promise.all(["program", "logs", "done", "nextday", "checkins", "levels", "settings", "wtimer"].map(dbGet));
-      if (l) setLogs(l); if (d) setDone(d); if (nd) setNextday(nd); if (ci) setCheckins(ci); if (lv) setLevels(lv); if (st) setSettings((s) => ({ ...s, ...st })); if (wtd) setWt(wtd);
-      if (p && p.rev >= REV) { setProg(p); setScreen("main"); } else if (p) { setProg(PROGRAM); await dbSet("program", PROGRAM); setScreen("main"); } else setScreen("landing");
+      const keys = ["started", "logs", "done", "nextday", "checkins", "rehab", "swaps", "settings", "wtimer"];
+      const [st0, l, d, nd, ci, rh, sw, se, w] = await Promise.all(keys.map(dbGet));
+      if (l) setLogs(l); if (d) setDone(d); if (nd) setNextday(nd); if (ci) setCheckins(ci); if (rh) setRehab(rh); if (sw) setSwaps(sw); if (se) setSettings((s) => ({ ...s, ...se })); if (w) setWt(w);
+      setScreen(st0 ? "main" : "landing");
     } catch (e) { console.error(e); setScreen("landing"); }
     setTimeout(() => { loaded.current = true; }, 0);
   })(); }, []);
@@ -762,15 +692,17 @@ function App() {
   useEffect(() => persist("done", done), [done]);
   useEffect(() => persist("nextday", nextday), [nextday]);
   useEffect(() => persist("checkins", checkins), [checkins]);
-  useEffect(() => persist("levels", levels), [levels]);
+  useEffect(() => persist("rehab", rehab), [rehab]);
+  useEffect(() => persist("swaps", swaps), [swaps]);
   useEffect(() => persist("settings", settings), [settings]);
 
+  // rest timer
   useEffect(() => { if (!tEnd) return; const iv = setInterval(() => setNow(Date.now()), 400); return () => clearInterval(iv); }, [tEnd]);
   const tLeft = tEnd ? Math.max(0, Math.ceil((tEnd - now) / 1000)) : 0;
   const tDone = !!tEnd && tLeft === 0;
   useEffect(() => { if (tDone && navigator.vibrate) navigator.vibrate([200, 100, 200]); }, [tDone]);
 
-  // ── Workout timer: saved on every tap, so a locked phone or closed app never loses it ──
+  // workout timer — saved on every tap so a locked phone never loses it
   const saveWt = (next) => { setWt(next); dbSet("wtimer", next).catch(() => {}); };
   const wtCur = (k) => wt[k] || { acc: 0, run: null, startedAt: null };
   const wtElapsed = (t) => (t.acc || 0) + (t.run ? Math.max(0, now - t.run) : 0);
@@ -786,89 +718,66 @@ function App() {
   const flash = (m) => { setToast(m); clearTimeout(tr.current); tr.current = setTimeout(() => setToast(null), 2200); };
   const toggleOpen = (k) => setOpenK((p) => ({ ...p, [k]: !p[k] }));
 
-  const start = async () => { setProg(PROGRAM); await dbSet("program", PROGRAM); await dbSet("settings", settings); setScreen("main"); flash("The Rebuild loaded"); };
+  const start = async () => { await dbSet("started", { at: new Date().toISOString(), rev: REV }); await dbSet("settings", settings); loaded.current = true; setScreen("main"); flash("Week 1 starts " + fmtD(settings.startDate)); };
 
-  // ── import / export ──
-  const payload = () => JSON.stringify({ app: "IronLogV2", rev: REV, at: new Date().toISOString(), logs, done, nextday, checkins, levels, settings, wtimer: wt });
-  const expo = async () => {
-    const s = payload();
-    try { await navigator.clipboard.writeText(s); flash("Backup copied to clipboard"); } catch (e) { flash("Clipboard blocked — use Download"); }
-  };
-  const download = () => {
-    const blob = new Blob([payload()], { type: "application/json" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ironlog-backup-" + today() + ".json"; a.click();
-  };
+  const payload = () => JSON.stringify({ app: "IronLogV3", rev: REV, at: new Date().toISOString(), logs, done, nextday, checkins, rehab, swaps, settings, wtimer: wt });
+  const expo = async () => { try { await navigator.clipboard.writeText(payload()); flash("Backup copied"); } catch (e) { flash("Clipboard blocked — use Download"); } };
+  const download = () => { const blob = new Blob([payload()], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ironlog-v3-backup-" + today() + ".json"; a.click(); };
   const impo = async (raw) => {
     try {
       const p = JSON.parse(raw.trim());
-      if (p.app !== "IronLogV2") { flash("That's not a v2 backup"); return; }
-      setLogs(p.logs || {}); setDone(p.done || {}); setNextday(p.nextday || {}); setCheckins(p.checkins || {}); setLevels(p.levels || {}); if (p.settings) setSettings(p.settings); if (p.wtimer) { setWt(p.wtimer); dbSet("wtimer", p.wtimer).catch(() => {}); }
-      if (!prog) { setProg(PROGRAM); await dbSet("program", PROGRAM); }
+      if (p.app !== "IronLogV3") { flash("That's not a v3 backup"); return; }
+      setLogs(p.logs || {}); setDone(p.done || {}); setNextday(p.nextday || {}); setCheckins(p.checkins || {}); setRehab(p.rehab || {}); setSwaps(p.swaps || {}); if (p.settings) setSettings(p.settings); if (p.wtimer) saveWt(p.wtimer);
+      await dbSet("started", { at: new Date().toISOString(), rev: REV });
       loaded.current = true; setScreen("main"); setImp(""); flash("Imported");
     } catch (e) { flash("Couldn't read that backup"); }
   };
 
-  const C2 = { ...C };
-  if (screen === "loading") return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", background: C2.bg, color: C.ac, fontFamily: MONO, letterSpacing: 4 }}>IRON LOG</div>;
+  if (screen === "loading") return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", background: C.bg, color: C.ac, fontFamily: MONO, letterSpacing: 4 }}>IRON LOG</div>;
 
   if (screen === "landing") return (
     <div style={{ background: C.bg, minHeight: "100vh", padding: "calc(40px + env(safe-area-inset-top,0px)) 20px 40px", maxWidth: 540, margin: "0 auto", color: C.tx }}>
       {toast && <div style={toastS}>{toast}</div>}
       <div style={{ fontFamily: MONO, fontSize: 20, fontWeight: 700, letterSpacing: 5, color: C.ac }}>&#9672; IRON LOG</div>
-      <h1 style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.1, margin: "26px 0 12px" }}>The Rebuild.</h1>
-      <p style={{ fontSize: 14, color: C.mt, lineHeight: 1.6, marginBottom: 24 }}>Daily nerve check-in that decides what today looks like. Home rehab with bands and blocks. Four full-body gym days that push the upper body and earn the lower body back one level at a time.</p>
-      <button onClick={start} style={{ ...S.btn, width: "100%", padding: 16, fontSize: 15 }}>Start The Rebuild</button>
+      <h1 style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.1, margin: "26px 0 12px" }}>Eight weeks.<br />No tweaking.</h1>
+      <p style={{ fontSize: 14, color: C.mt, lineHeight: 1.6, marginBottom: 18 }}>One body part focus per day, five days a week. 20 minutes of rehab every morning with your blocks, roller and bands. Same exercises for 8 weeks so the only thing that changes is the numbers.</p>
+      <div style={S.card}>
+        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Week 1 starts</div>
+        <input type="date" value={settings.startDate} onChange={(e) => setSettings((p) => ({ ...p, startDate: e.target.value }))} style={S.inp} />
+        <div style={{ ...S.small, marginTop: 6 }}>Pick a Monday.</div>
+      </div>
+      <button onClick={start} style={{ ...S.btn, width: "100%", padding: 16, fontSize: 15 }}>Start the 8 weeks</button>
       <div style={{ ...S.card, marginTop: 16, borderStyle: "dashed" }}>
-        <div style={{ fontWeight: 800, marginBottom: 6, color: C.mt }}>Restore a v2 backup</div>
+        <div style={{ fontWeight: 800, marginBottom: 6, color: C.mt }}>Restore a v3 backup</div>
         <textarea value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Paste backup JSON..." style={{ ...S.inp, textAlign: "left", minHeight: 70, fontSize: 12 }} />
         {imp.trim() && <button onClick={() => impo(imp)} style={{ ...S.btn, width: "100%", marginTop: 8 }}>Import</button>}
       </div>
     </div>
   );
 
-  if (!prog) return null;
-
   // ── derived ──
-  const R = readiness(checkins, date, settings);
-  const weeks = Math.max(0, Math.floor(daysBetween(settings.startDate, date) / 7));
-  const phase = prog.phases.find((p) => weeks < p.wk) || prog.phases[prog.phases.length - 1];
-  const gymNames = Object.keys(prog.gym), homeNames = Object.keys(prog.home);
-  const MKEY = date + "::Morning Reset";
+  const R = readiness(checkins, date);
+  const wk = weekOf(settings.startDate, date);
+  const wkC = Math.max(1, Math.min(PROGRAM_WEEKS, wk));
+  const W = WEEKS[wkC - 1];
+  const preStart = wk === 0, finished = wk > PROGRAM_WEEKS;
+  const todayDay = dayForDate(date);
+  const rehabList = rehabFor(date).map((e) => rehabVer(e, wkC));
+  const rDone = rehab[date] || {};
+  const rCount = rehabList.filter((e) => rDone[e.id]).length;
+  const toggleRehab = (id) => setRehab((p) => { const d = { ...(p[date] || {}) }; if (d[id]) delete d[id]; else d[id] = true; return { ...p, [date]: d }; });
 
-  const ladderStatus = (rawEx) => {
-    if (!rawEx.lv) return null;
-    const cur = levels[rawEx.id] || 0;
-    const next = rawEx.lv[cur + 1];
-    if (!next) return { kind: "top", cur };
-    const keys = Object.keys(done).filter((k) => logs[k] && logs[k][rawEx.id] && logs[k][rawEx.id].lv === cur && hasWork(logs[k][rawEx.id])).sort().reverse().slice(0, 2);
-    if (keys.length < 2) return { kind: "need", n: 2 - keys.length, cur };
-    if (keys.some((k) => !nextday[k])) return { kind: "pending", cur };
-    const ok = keys.every((k) => nextday[k] === "better" || nextday[k] === "same") && keys.every((k) => !(logs[k][rawEx.id].sets || []).some((s) => s && s.st === "R"));
-    if (!ok) return { kind: "hold", cur };
-    if (R.inj) return { kind: "inj", cur, until: R.injUntil };
-    if (next.clr) return { kind: "clr", cur };
-    return { kind: "ready", cur };
-  };
-
-  const setLevel = (rawEx, i) => {
-    const l = rawEx.lv[i];
-    if (l.clr && !confirm("L" + (i + 1) + " needs clearance from your spine doc or PT. Have you actually been cleared for it?")) return;
-    setLevels((p) => ({ ...p, [rawEx.id]: i })); flash(rawEx.n + ": L" + (i + 1));
-  };
-
-  const setEntry = (key, exId, fn) => setLogs((p) => { const s = { ...(p[key] || {}) }; s[exId] = fn(s[exId] || {}); return { ...p, [key]: s }; });
-  const updSet = (key, exId, lv, i, f, v) => setEntry(key, exId, (e) => { const sets = [...(e.sets || [])]; while (sets.length <= i) sets.push({}); sets[i] = { ...sets[i], [f]: v }; return { ...e, lv, sets }; });
-  const addRow = (key, exId, lv, min) => setEntry(key, exId, (e) => { const sets = [...(e.sets || [])]; while (sets.length < min) sets.push({}); sets.push({}); return { ...e, lv, sets }; });
-  const remRow = (key, exId) => setEntry(key, exId, (e) => { const sets = [...(e.sets || [])]; sets.pop(); return { ...e, sets }; });
-  const toggleDone = (key, exId, lv) => setEntry(key, exId, (e) => ({ ...e, lv, done: !e.done }));
-
-  const getPrev = (key, exId, lv) => {
-    const ks = Object.keys(logs).filter((k) => k !== key && k < key.split("::")[0] + "~" && logs[k][exId] && (lv === undefined || logs[k][exId].lv === lv)).sort().reverse();
-    for (const k of ks) { const ws = workSets(logs[k][exId]); if (ws.length) return ws; }
+  const logIdOf = (ex) => (swaps[ex.id] && ex.alt ? ex.id + "~alt" : ex.id);
+  const setEntry = (key, id, fn) => setLogs((p) => { const s = { ...(p[key] || {}) }; s[id] = fn(s[id] || {}); return { ...p, [key]: s }; });
+  const updSet = (key, id, i, f, v) => setEntry(key, id, (e) => { const sets = [...(e.sets || [])]; while (sets.length <= i) sets.push({}); sets[i] = { ...sets[i], [f]: v }; return { ...e, sets }; });
+  const addRow = (key, id, min) => setEntry(key, id, (e) => { const sets = [...(e.sets || [])]; while (sets.length < min) sets.push({}); sets.push({}); return { ...e, sets }; });
+  const remRow = (key, id) => setEntry(key, id, (e) => { const sets = [...(e.sets || [])]; sets.pop(); return { ...e, sets }; });
+  const getPrev = (key, id) => {
+    const ks = Object.keys(logs).filter((k) => k < key && logs[k][id]).sort().reverse();
+    for (const k of ks) { const ws = workSets(logs[k][id]); if (ws.length) return ws; }
     return null;
   };
-
-  const finish = (key, kind) => {
+  const finish = (key, day) => {
     const sess = logs[key] || {};
     const n = Object.values(sess).filter(hasWork).length;
     if (!n) { flash("Log something first"); return; }
@@ -876,15 +785,12 @@ function App() {
     Object.values(sess).forEach((e) => (e.sets || []).forEach((s) => { if (s && (s.st === "Y" || s.st === "R")) flags++; }));
     const tc = wtCur(key), n0 = Date.now(), dur = (tc.acc || 0) + (tc.run ? n0 - tc.run : 0);
     if (tc.run) saveWt({ ...wt, [key]: { ...tc, acc: dur, run: null } });
-    setDone((p) => ({ ...p, [key]: { at: new Date().toISOString(), kind, n, flags, ...(dur > 0 ? { dur } : {}) } }));
-    flash(dur > 0 ? "Logged in " + fmtMin(dur) + ". Tomorrow morning: next-day check." : "Logged. Tomorrow morning: next-day check.");
+    setDone((p) => ({ ...p, [key]: { at: new Date().toISOString(), n, flags, leg: !!day.leg, wk, ...(dur > 0 ? { dur } : {}) } }));
+    flash(day.leg ? "Logged. Next-day check tomorrow morning." : "Logged" + (dur > 0 ? " in " + fmtMin(dur) : "") + ".");
   };
   const unlock = (key) => { if (confirm("Unlock this session for editing?")) setDone((p) => { const n = { ...p }; delete n[key]; return n; }); };
+  const pendingND = Object.keys(done).filter((k) => done[k].leg && !nextday[k] && k.split("::")[0] < today()).sort().reverse().slice(0, 3);
 
-  const pendingND = Object.keys(done).filter((k) => !nextday[k] && done[k].kind !== "morning" && k.split("::")[0] < today()).sort().reverse().slice(0, 4);
-  const todayPlan = (prog.week.find((w) => w[0] === DOW[parseD(date).getDay()]) || [])[1] || "";
-
-  // ── date nav ──
   const DateNav = () => (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
       <button onClick={() => setDate(addDays(date, -1))} style={S.arr}>&#8249;</button>
@@ -896,314 +802,285 @@ function App() {
     </div>
   );
 
-  const ReadyBadge = ({ compact }) => {
-    const r = RD[R.st];
+  const WeekCard = () => (
+    <div style={{ ...S.card, borderColor: W.block === "Deload" ? C.bl : W.block === "Test" ? C.gr : C.bd }}>
+      {preStart ? <>
+        <div style={S.sec}>Before week 1</div>
+        <div style={{ fontSize: 13.5, lineHeight: 1.5 }}>{"Program starts " + fmtD(settings.startDate) + ". Start the morning rehab now — it's the same routine either way."}</div>
+      </> : finished ? <>
+        <div style={{ ...S.sec, color: C.gr }}>8 weeks done</div>
+        <div style={{ fontSize: 13.5, lineHeight: 1.5 }}>Export a backup from SET and bring it to Claude. The data decides the next 8 weeks.</div>
+      </> : <>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+          <span style={{ fontWeight: 900, fontSize: 17 }}>{"Week " + wk + " of 8 · " + W.name}</span>
+          <span style={S.pill(W.block === "Deload" ? C.bl : W.block === "Test" ? C.gr : C.ac)}>{W.block.toUpperCase()}</span>
+        </div>
+        <div style={{ display: "flex", gap: 3, margin: "10px 0" }}>{WEEKS.map((x) => <div key={x.wk} style={{ flex: 1, height: 5, borderRadius: 3, background: x.wk < wk ? C.ac : x.wk === wk ? C.tx : C.bd }} />)}</div>
+        <div style={{ fontSize: 12.5, fontFamily: MONO, color: C.ac }}>{W.rir}</div>
+        <div style={{ ...S.small, marginTop: 4 }}>{W.note}</div>
+      </>}
+    </div>
+  );
+
+  const ReadyBadge = () => {
     if (R.st === "er") return <ERBanner />;
+    const r = RD[R.st];
     return (
-      <div style={{ ...S.card, borderColor: r.c, background: r.c + "12", padding: compact ? "10px 12px" : 14 }}>
+      <div style={{ ...S.card, borderColor: r.c, background: r.c + "12" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <span style={{ fontFamily: MONO, fontWeight: 800, fontSize: 13, letterSpacing: 2, color: r.c }}>{"● " + r.t}</span>
           {R.ci && <span style={{ fontSize: 11, color: C.mt, fontFamily: MONO }}>{"leg " + R.ci.pain + " · back " + R.ci.back + " · " + REACH[R.ci.reach].l.toLowerCase()}</span>}
         </div>
         <div style={{ fontSize: 13, lineHeight: 1.5, marginTop: 6 }}>{r.rule}</div>
-        {R.periph && <div style={{ fontSize: 12.5, color: C.yl, marginTop: 6 }}>Pain reaches further down the leg than last check-in. That's the signal that matters — even if the number is low.</div>}
-        {R.central && <div style={{ fontSize: 12.5, color: C.gr, marginTop: 6 }}>Pain has pulled back up the leg since last check-in. Centralizing is the good direction.</div>}
+        {R.periph && <div style={{ fontSize: 12.5, color: C.yl, marginTop: 6 }}>Pain reaches further down the leg than last check-in. That's the signal that matters, even if the number is low.</div>}
+        {R.central && <div style={{ fontSize: 12.5, color: C.gr, marginTop: 6 }}>Pain has pulled back up the leg since last check-in. Good direction.</div>}
         {R.jump && <div style={{ fontSize: 12.5, color: C.yl, marginTop: 6 }}>Leg pain jumped 3+ points overnight. What did you do yesterday? Note it.</div>}
-        {R.redRun >= 3 && <div style={{ fontSize: 12.5, color: C.rd, marginTop: 6, fontWeight: 700 }}>{R.redRun + " red days in a row. Call the spine group — don't wait for the next appointment."}</div>}
-        {R.inj && <div style={{ fontSize: 12.5, color: C.bl, marginTop: 6 }}>{"Injection window (until " + fmtD(R.injUntil) + "): the shot can mask warning signals. No level-ups, keep lower body easy no matter how good it feels."}</div>}
+        {R.redRun >= 3 && <div style={{ fontSize: 12.5, color: C.rd, marginTop: 6, fontWeight: 700 }}>{R.redRun + " red days in a row. Call the spine group — the shot may be wearing off."}</div>}
       </div>
     );
   };
 
-  // ── session renderer (gym) ──
-  const renderGym = () => {
-    const name = gymNames[gymIdx];
-    const sess = prog.gym[name];
-    const key = date + "::" + name;
+  // ── adherence (this program week) ──
+  const weekStats = (n) => {
+    let am = 0, lift = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(settings.startDate, (n - 1) * 7 + i);
+      const rd = rehab[d] || {};
+      if (rehabOk(rd, d)) am++;
+      lift += DAYS.filter((dy) => done[d + "::" + dy.key]).length;
+    }
+    return { am, lift };
+  };
+  let streak = 0;
+  for (let i = 0; i < 400; i++) {
+    const d = addDays(today(), -i); const rd = rehab[d] || {};
+    const ok = rehabOk(rd, d);
+    if (ok) streak++; else if (i > 0) break;
+  }
+
+  // ── LIFT session ──
+  const renderLift = () => {
+    const day = DAYS[dayIdx];
+    const key = date + "::" + day.key;
     const locked = !!done[key];
-    const yellow = R.st === "yellow";
-    const blockGym = (R.st === "red" || R.st === "er") && !redOverride;
     const sl = logs[key] || {};
-    const nSets = Object.values(sl).reduce((a, e) => a + workSets(e).length, 0);
-    const nFlags = Object.values(sl).reduce((a, e) => a + (e.sets || []).filter((s) => s && (s.st === "Y" || s.st === "R")).length, 0);
+    const blocked = day.leg && (R.st === "red") && !redOverride;
+    const nSetsLogged = Object.values(sl).reduce((a, e) => a + workSets(e).length, 0);
+    const t = wtCur(key), el = wtElapsed(t), running = !!t.run, started = !!t.startedAt;
+    const shown = locked && done[key] && done[key].dur ? done[key].dur : el;
     return (
       <div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 5, marginBottom: 12 }}>
-          {gymNames.map((g, i) => {
-            const k = date + "::" + g, on = i === gymIdx;
-            return <button key={g} onClick={() => setGymIdx(i)} style={{ padding: "9px 4px", borderRadius: 8, border: "1px solid " + (on ? C.ac : C.bd), background: on ? C.aD : C.cd, color: on ? C.ac : done[k] ? C.gr : C.mt, fontWeight: 800, fontSize: 12, fontFamily: MONO }}>{"G" + (i + 1) + (done[k] ? " ✓" : "")}</button>;
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4, marginBottom: 12 }}>
+          {DAYS.map((d, i) => {
+            const k = date + "::" + d.key, on = i === dayIdx;
+            return <button key={d.key} onClick={() => setDayIdx(i)} style={{ padding: "9px 2px", borderRadius: 8, border: "1px solid " + (on ? C.ac : C.bd), background: on ? C.aD : C.cd, color: on ? C.ac : done[k] ? C.gr : C.mt, fontWeight: 800, fontSize: 10.5, fontFamily: MONO }}>{d.short + (done[k] ? " ✓" : "")}</button>;
           })}
         </div>
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 19, fontWeight: 900 }}>{name}</div>
-          <div style={S.small}>{sess.sub + " · " + phase.name + ": " + phase.rir}</div>
+        <div style={{ marginBottom: 10 }}>
+          <div style={{ fontSize: 20, fontWeight: 900 }}>{day.name}</div>
+          <div style={S.small}>{(preStart ? "Pre-program" : finished ? "Program complete" : "Week " + wk + " · " + W.name + " · " + W.rir) + (todayDay && todayDay.key !== day.key ? " · scheduled: " + todayDay.name : "")}</div>
         </div>
-        {R.st === "er" ? <ERBanner /> : blockGym ? (
+        {R.st === "er" ? <ERBanner /> : R.st === "none" ? (
+          <div style={{ ...S.card, borderColor: C.ac, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <span style={{ fontSize: 13 }}>No check-in for this day.</span>
+            <button onClick={() => setView("today")} style={S.btn}>Check in</button>
+          </div>
+        ) : (R.st !== "green") ? <ReadyBadge /> : null}
+        {blocked && R.st !== "er" ? (
           <div style={{ ...S.card, borderColor: C.rd }}>
-            <div style={{ fontFamily: MONO, color: C.rd, fontWeight: 800, letterSpacing: 2, marginBottom: 6 }}>RED DAY — NO GYM</div>
-            <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>Your check-in says the nerve is angry. Training on top of that is how a flare becomes a month. Morning Reset, walk, breathing. Come back tomorrow.</div>
-            <button onClick={() => setRedOverride(true)} style={{ ...S.ghost, marginTop: 10 }}>Show the session anyway (upper body only, I know)</button>
+            <div style={{ fontFamily: MONO, color: C.rd, fontWeight: 800, letterSpacing: 2, marginBottom: 6 }}>RED DAY — NO LEGS</div>
+            <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>The nerve is angry. Do the rehab and walk; this leg day moves to tomorrow if tomorrow is green.</div>
+            <button onClick={() => setRedOverride(true)} style={{ ...S.ghost, marginTop: 10 }}>Show it anyway</button>
           </div>
-        ) : R.st === "none" ? (
-          <div style={{ ...S.card, borderColor: C.ac }}>
-            <div style={{ fontSize: 13.5 }}>No check-in for this day yet. </div>
-            <button onClick={() => setView("today")} style={{ ...S.btn, marginTop: 8 }}>Do the check-in</button>
-          </div>
-        ) : <ReadyBadge compact />}
-        {!blockGym && R.st !== "er" && <>
-          {(() => {
-            const t = wtCur(key), el = wtElapsed(t), running = !!t.run, started = !!t.startedAt;
-            const shown = locked && done[key] && done[key].dur ? done[key].dur : el;
-            const other = Object.entries(wt).find(([k2, t2]) => t2 && t2.run && k2 !== key);
-            return (
-              <div style={{ ...S.card, borderColor: running ? C.gr : C.bd, background: running ? "rgba(94,201,142,0.07)" : C.cd }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                  <div>
-                    <div style={{ fontFamily: MONO, fontSize: 10, fontWeight: 800, letterSpacing: 2, color: running ? C.gr : C.mt }}>{running ? "WORKOUT RUNNING" : started ? (locked ? "WORKOUT TIME" : "PAUSED") : "WORKOUT TIMER"}</div>
-                    <div style={{ fontFamily: MONO, fontSize: 32, fontWeight: 900, lineHeight: 1.15, color: running ? C.gr : started ? C.ac : C.mt, animation: !running && started && !locked ? "pulse 2s ease infinite" : "none" }}>{fmtDur(shown)}</div>
-                    {started && <div style={S.small}>{"Started " + new Date(t.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>}
-                  </div>
-                  {!locked && <div style={{ display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
-                    {!running && <button onClick={() => wtStart(key)} style={{ ...S.btn, background: C.gr, color: "#111", border: "none", padding: "11px 18px", letterSpacing: 1 }}>{started ? "RESUME" : "START"}</button>}
-                    {running && <button onClick={() => wtPause(key)} style={{ ...S.btn, padding: "11px 18px", letterSpacing: 1 }}>PAUSE</button>}
-                    {started && <button onClick={() => wtReset(key)} style={{ ...S.ghost, padding: "5px 10px", fontSize: 11 }}>Reset</button>}
-                  </div>}
-                </div>
-                {!locked && started && <div style={{ ...S.small, marginTop: 8 }}>Finish session stops the clock and saves the time.</div>}
-                {other && <div style={{ fontSize: 12, color: C.yl, fontWeight: 700, marginTop: 8 }}>{"Heads up: a timer is still running on " + other[0].split("::")[1] + " (" + fmtD(other[0].split("::")[0]) + ")."}</div>}
+        ) : R.st !== "er" && <>
+          <div style={{ ...S.card, borderColor: running ? C.gr : C.bd, background: running ? "rgba(94,201,142,0.07)" : C.cd }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <div>
+                <div style={{ fontFamily: MONO, fontSize: 10, fontWeight: 800, letterSpacing: 2, color: running ? C.gr : C.mt }}>{running ? "WORKOUT RUNNING" : started ? (locked ? "WORKOUT TIME" : "PAUSED") : "WORKOUT TIMER"}</div>
+                <div style={{ fontFamily: MONO, fontSize: 30, fontWeight: 900, color: running ? C.gr : started ? C.ac : C.mt }}>{fmtDur(shown)}</div>
               </div>
-            );
-          })()}
-          <div style={{ display: "flex", justifyContent: "center", gap: 26, padding: "4px 0 12px" }}>
-            <div style={{ textAlign: "center" }}><div style={{ fontSize: 28, fontWeight: 900, color: C.ac, fontFamily: MONO }}>{nSets}</div><div style={{ fontSize: 10, color: C.mt, fontFamily: MONO, letterSpacing: 1.5 }}>SETS</div></div>
-            <div style={{ textAlign: "center" }}><div style={{ fontSize: 28, fontWeight: 900, color: nFlags ? C.yl : C.gr, fontFamily: MONO }}>{nFlags}</div><div style={{ fontSize: 10, color: C.mt, fontFamily: MONO, letterSpacing: 1.5 }}>FLAGGED</div></div>
+              {!locked && <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {!running && <button onClick={() => wtStart(key)} style={{ ...S.btn, background: C.gr, color: "#111", border: "none", padding: "11px 18px" }}>{started ? "RESUME" : "START"}</button>}
+                {running && <button onClick={() => wtPause(key)} style={{ ...S.btn, padding: "11px 18px" }}>PAUSE</button>}
+                {started && <button onClick={() => wtReset(key)} style={{ ...S.ghost, padding: "5px 10px", fontSize: 11 }}>Reset</button>}
+              </div>}
+            </div>
           </div>
-          <div style={{ display: "flex", gap: 10, fontSize: 11, color: C.mt, marginBottom: 12, flexWrap: "wrap", justifyContent: "center" }}>
-            {LIGHTS.map((L) => <span key={L.s}><b style={{ color: L.c, fontFamily: MONO }}>{L.s}</b>{" " + L.l}</span>)}
-          </div>
-          <div style={S.sec}>Warm-up</div>
-          {prog.prep.map((ex) => {
-            const e = sl[ex.id];
-            return <CheckItem key={ex.id} ex={{ ...ex }} entry={e} locked={locked} onToggle={() => toggleDone(key, ex.id)} open={openK[key + ex.id]} onOpen={() => toggleOpen(key + ex.id)} />;
-          })}
-          <div style={{ ...S.sec, marginTop: 14 }}>Work</div>
-          {sess.ex.map((raw) => {
-            const cur = levels[raw.id] || 0;
-            const drop = yellow && raw.lv && raw.tag === "lower" && cur > 0;
-            const eff = drop ? cur - 1 : cur;
-            const ex = resolveEx(raw, eff);
-            const lvArg = raw.lv ? eff : undefined;
-            const st = raw.lv ? ladderStatus(raw) : null;
-            return (
-              <ExCard key={raw.id} ex={ex} entry={sl[raw.id]} prev={getPrev(key, raw.id, lvArg)} locked={locked} yellowDrop={drop}
-                open={openK[key + raw.id]} onOpen={() => toggleOpen(key + raw.id)}
-                onSet={(i, f, v) => updSet(key, raw.id, lvArg, i, f, v)}
-                onAddRow={() => addRow(key, raw.id, lvArg, ex.s)} onRemRow={() => remRow(key, raw.id)}
-                status={st ? <LadderStatus st={st} next={raw.lv[cur + 1]} /> : null}
-                levelCtl={raw.lv ? <LevelCtl ex={resolveEx(raw, cur)} cur={cur} setLevel={(i) => setLevel(raw, i)} /> : null} />
+          <div style={{ ...S.small, marginBottom: 10 }}>{(day.leg ? "" : "Warm-up: 5 min incline walk, then 2 light ramp-up sets on the main lift. ") + nSetsLogged + (nSetsLogged === 1 ? " set logged." : " sets logged.")}</div>
+          {day.ex.map((ex, ei) => {
+            const id = logIdOf(ex);
+            const head = ex.sec && (ei === 0 || day.ex[ei - 1].sec !== ex.sec) ? <div key={"h" + ei} style={{ ...S.sec, marginTop: ei ? 16 : 4 }}>{ex.sec}</div> : null;
+            if (ex.t === "x") return (
+              <React.Fragment key={ex.id}>{head}<RehabItem ex={ex} done={!!(sl[ex.id] && sl[ex.id].done)} onToggle={() => { if (!locked) setEntry(key, ex.id, (e) => ({ ...e, done: !e.done })); }} open={openK[key + ex.id]} onOpen={() => toggleOpen(key + ex.id)} /></React.Fragment>
             );
+            return (<React.Fragment key={ex.id}>{head}
+              <ExCard key={ex.id} ex={ex} nSets={weekSets(ex, wkC)} entry={sl[id]} prev={getPrev(key, id)} locked={locked}
+                open={openK[key + ex.id]} onOpen={() => toggleOpen(key + ex.id)}
+                swapped={!!swaps[ex.id]} onSwap={() => setSwaps((p) => ({ ...p, [ex.id]: !p[ex.id] }))}
+                deload={W.block === "Deload" && !preStart} legCaution={day.leg && R.st === "yellow"}
+                onSet={(i, f, v) => updSet(key, id, i, f, v)} onAddRow={() => addRow(key, id, weekSets(ex, wkC))} onRemRow={() => remRow(key, id)} />
+            </React.Fragment>);
           })}
           {locked ? (
             <div style={{ textAlign: "center", padding: 14, background: "rgba(94,201,142,0.08)", border: "1px solid rgba(94,201,142,0.35)", borderRadius: 10 }}>
-              <div style={{ color: C.gr, fontWeight: 800 }}>{"Session logged" + (done[key] && done[key].dur ? " · " + fmtMin(done[key].dur) : "")}</div>
-              <div style={S.small}>The real grade comes tomorrow morning.</div>
+              <div style={{ color: C.gr, fontWeight: 800 }}>{"Session logged" + (done[key].dur ? " · " + fmtMin(done[key].dur) : "")}</div>
               <button onClick={() => unlock(key)} style={{ ...S.ghost, marginTop: 8 }}>Unlock</button>
             </div>
-          ) : <button onClick={() => finish(key, "gym")} style={{ ...S.btn, width: "100%", padding: 14, fontSize: 14 }}>Finish session</button>}
+          ) : <button onClick={() => finish(key, day)} style={{ ...S.btn, width: "100%", padding: 14, fontSize: 14 }}>Finish session</button>}
         </>}
       </div>
     );
   };
 
-  // ── checklist session renderer (home / morning) ──
-  const renderChecklist = (name, list, key, kind) => {
-    const locked = kind !== "morning" && !!done[key];
-    const sl = logs[key] || {};
-    const cnt = list.filter((raw) => sl[raw.id] && sl[raw.id].done).length;
-    return (
-      <div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <span style={{ fontFamily: MONO, fontWeight: 800, fontSize: 13, color: cnt === list.length ? C.gr : C.ac }}>{cnt + " / " + list.length}</span>
-          <div style={{ flex: 1, height: 4, background: C.bd, borderRadius: 2, margin: "0 10px", overflow: "hidden" }}><div style={{ width: (100 * cnt / list.length) + "%", height: "100%", background: cnt === list.length ? C.gr : C.ac }} /></div>
-        </div>
-        {list.map((raw) => {
-          const cur = levels[raw.id] || 0;
-          const ex = resolveEx(raw, cur);
-          const st = raw.lv ? ladderStatus(raw) : null;
-          return <CheckItem key={raw.id} ex={ex} entry={sl[raw.id]} locked={locked}
-            onToggle={() => toggleDone(key, raw.id, raw.lv ? cur : undefined)}
-            open={openK[key + raw.id]} onOpen={() => toggleOpen(key + raw.id)}
-            status={st && kind !== "morning" ? <LadderStatus st={st} next={raw.lv[cur + 1]} /> : null}
-            levelCtl={raw.lv ? <LevelCtl ex={ex} cur={cur} setLevel={(i) => setLevel(raw, i)} /> : null} />;
-        })}
-        {kind !== "morning" && (locked ? (
-          <div style={{ textAlign: "center", padding: 12, color: C.gr, fontWeight: 800 }}>Logged <button onClick={() => unlock(key)} style={{ ...S.ghost, marginLeft: 8 }}>Unlock</button></div>
-        ) : <button onClick={() => finish(key, kind)} style={{ ...S.btn, width: "100%", padding: 13 }}>{"Finish " + name.split(" —")[0]}</button>)}
-      </div>
-    );
-  };
-
-  // auto-mark the morning reset as done once everything is ticked (no next-day check for it)
-  const mList = prog.morning.ex;
-  const mDone = mList.filter((e) => logs[MKEY] && logs[MKEY][e.id] && logs[MKEY][e.id].done).length;
-  if (mDone === mList.length && !done[MKEY]) setTimeout(() => setDone((p) => (p[MKEY] ? p : { ...p, [MKEY]: { at: new Date().toISOString(), kind: "morning", n: mDone, flags: 0 } })), 0);
-
   // ── progress data ──
-  const ciDates = Object.keys(checkins).sort().slice(-30);
-  const calfPts = Object.keys(logs).filter((k) => logs[k].g_calftest).sort().map((k) => {
-    const s = workSets(logs[k].g_calftest)[0] || {};
-    return { d: k.split("::")[0], l: s.l ? +s.l : null, r: s.rr ? +s.rr : null };
-  }).filter((p) => p.l !== null || p.r !== null).slice(-16);
-  const wrIds = [];
-  Object.values(prog.gym).forEach((s) => s.ex.forEach((e) => { if (!e.lv && e.t === "wr" && !wrIds.some((w) => w[0] === e.id)) wrIds.push([e.id, e.n]); }));
+  const ciDates = Object.keys(checkins).sort().slice(-42);
+  const bwDates = Object.keys(checkins).filter((d) => +checkins[d].bw > 0).sort().slice(-42);
+  const waistDates = Object.keys(checkins).filter((d) => +checkins[d].waist > 0).sort();
+  const calfPts = Object.keys(logs).filter((k) => logs[k].q_calftest).sort().map((k) => { const s = workSets(logs[k].q_calftest)[0] || {}; return { d: k.split("::")[0], l: s.l ? +s.l : null, r: s.rr ? +s.rr : null }; }).filter((p) => p.l !== null || p.r !== null);
+  const liftOpts = [];
+  DAYS.forEach((d) => d.ex.forEach((e) => { if (e.t === "wr") { liftOpts.push([e.id, e.n.replace(/^SS: /, "")]); if (e.alt) liftOpts.push([e.id + "~alt", e.alt.n + " (swap)"]); } }));
   const liftPts = Object.keys(logs).filter((k) => logs[k][chartEx]).sort().map((k) => {
     const ws = workSets(logs[k][chartEx]).filter((s) => +s.w);
     if (!ws.length) return null;
     const top = ws.reduce((b, s) => (e1rm(+s.w, +s.r) > e1rm(+b.w, +b.r) ? s : b), ws[0]);
     return { d: k.split("::")[0], w: +top.w, r: +top.r, e: Math.round(e1rm(+top.w, +top.r)) };
-  }).filter(Boolean).slice(-16);
+  }).filter(Boolean);
 
-  const weekly = {};
-  Object.keys(done).forEach((k) => {
-    const w = weekStart(k.split("::")[0]);
-    if (!weekly[w]) weekly[w] = { gym: 0, home: 0, morning: 0, worse: 0, pain: [], dur: [] };
-    const kd = done[k].kind; weekly[w][kd] = (weekly[w][kd] || 0) + 1;
-    if (nextday[k] === "worse") weekly[w].worse++;
-    if (done[k].kind === "gym" && done[k].dur) weekly[w].dur.push(done[k].dur);
-  });
-  Object.keys(checkins).forEach((d) => { const w = weekStart(d); if (!weekly[w]) weekly[w] = { gym: 0, home: 0, morning: 0, worse: 0, pain: [], dur: [] }; weekly[w].pain.push(checkins[d].pain); });
-  const weekKeys = Object.keys(weekly).sort().reverse().slice(0, 8);
-
-  const TABS = [["today", "TODAY"], ["gym", "GYM"], ["home", "HOME"], ["progress", "PROGRESS"], ["plan", "PLAN"], ["set", "SET"]];
+  const TABS = [["today", "TODAY"], ["lift", "LIFT"], ["progress", "PROGRESS"], ["plan", "PLAN"], ["set", "SET"]];
+  const gotoLift = (d) => { setDayIdx(DAYS.indexOf(d)); setView("lift"); };
 
   return (
     <div style={{ background: C.bg, minHeight: "100vh", maxWidth: 560, margin: "0 auto", paddingTop: "env(safe-area-inset-top,0px)", paddingBottom: "calc(90px + env(safe-area-inset-bottom,0px))", color: C.tx }}>
       {toast && <div style={toastS}>{toast}</div>}
-
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 16px 10px" }}>
         <span style={{ fontFamily: MONO, fontSize: 15, fontWeight: 700, letterSpacing: 4, color: C.ac }}>&#9672; IRON LOG</span>
-        <span style={S.pill(C.ac)}>{"WK " + (weeks + 1) + " · " + phase.name.toUpperCase()}</span>
+        <span style={S.pill(C.ac)}>{preStart ? "STARTS " + fmtShort(settings.startDate) : finished ? "COMPLETE" : "WK " + wk + "/8 · " + W.block.toUpperCase()}</span>
       </div>
-      <div style={{ display: "flex", borderBottom: "1px solid " + C.bd, overflowX: "auto", position: "sticky", top: 0, background: C.bg, zIndex: 5 }}>
-        {TABS.map(([id, l]) => <button key={id} onClick={() => setView(id)} style={{ flex: "1 0 auto", padding: "12px 10px", background: "none", border: "none", borderBottom: "2px solid " + (view === id ? C.ac : "transparent"), color: view === id ? C.ac : C.mt, fontFamily: MONO, fontWeight: 700, fontSize: 11, letterSpacing: 1.2 }}>{l}</button>)}
+      <div style={{ display: "flex", borderBottom: "1px solid " + C.bd, position: "sticky", top: 0, background: C.bg, zIndex: 5 }}>
+        {TABS.map(([id, l]) => <button key={id} onClick={() => setView(id)} style={{ flex: 1, padding: "12px 4px", background: "none", border: "none", borderBottom: "2px solid " + (view === id ? C.ac : "transparent"), color: view === id ? C.ac : C.mt, fontFamily: MONO, fontWeight: 700, fontSize: 11, letterSpacing: 1 }}>{l}</button>)}
       </div>
 
-      <div style={{ padding: "14px 14px" }}>
-        {(view === "today" || view === "gym" || view === "home") && <DateNav />}
+      <div style={{ padding: 14 }}>
+        {(view === "today" || view === "lift") && <DateNav />}
 
         {/* TODAY */}
         {view === "today" && <div>
           {(!checkins[date] || editCI) ? (
-            <CheckIn key={date} initial={checkins[date]} onCancel={checkins[date] ? () => setEditCI(false) : null}
+            <CheckIn key={date} initial={checkins[date]} weighDay={parseD(date).getDay() === 1} onCancel={checkins[date] ? () => setEditCI(false) : null}
               onSave={(f) => { setCheckins((p) => ({ ...p, [date]: f })); setEditCI(false); flash("Check-in saved"); }} />
           ) : (
-            <>
-              <ReadyBadge />
-              <button onClick={() => setEditCI(true)} style={{ ...S.ghost, marginTop: -4, marginBottom: 12 }}>Edit check-in</button>
-            </>
+            <><ReadyBadge /><button onClick={() => setEditCI(true)} style={{ ...S.ghost, marginTop: -4, marginBottom: 12 }}>Edit check-in</button></>
           )}
           {pendingND.map((k) => {
-            const [d2, n2] = k.split("::");
+            const [d2, dk] = k.split("::"); const dy = DAYS.find((x) => x.key === dk);
             return (
               <div key={k} style={{ ...S.card, borderColor: C.bl, background: "rgba(112,184,224,0.07)" }}>
                 <div style={{ ...S.sec, color: C.bl, marginBottom: 4 }}>Next-day check</div>
-                <div style={{ fontSize: 13, marginBottom: 8 }}>How did <b>{n2}</b> on {fmtD(d2)} leave your back and leg <i>this morning</i>?</div>
+                <div style={{ fontSize: 13, marginBottom: 8 }}>How did <b>{dy ? dy.name : dk}</b> on {fmtD(d2)} leave your back and leg this morning?</div>
                 <div style={{ display: "flex", gap: 6 }}>
                   {[["better", "Better", C.gr], ["same", "Same", C.ac], ["worse", "Worse", C.rd]].map(([v, l, c]) => (
-                    <button key={v} onClick={() => { setNextday((p) => ({ ...p, [k]: v })); if (v === "worse") flash("Logged. Undo whatever you leveled up last."); }} style={{ flex: 1, padding: 10, borderRadius: 8, border: "1px solid " + c, background: c + "1f", color: c, fontWeight: 800 }}>{l}</button>
+                    <button key={v} onClick={() => { setNextday((p) => ({ ...p, [k]: v })); if (v === "worse") flash("Logged. Repeat that leg day at the same weights."); }} style={{ flex: 1, padding: 10, borderRadius: 8, border: "1px solid " + c, background: c + "1f", color: c, fontWeight: 800 }}>{l}</button>
                   ))}
                 </div>
               </div>
             );
           })}
-          {todayPlan && R.st !== "er" && (
+          <WeekCard />
+          {R.st !== "er" && (
             <div style={{ ...S.card, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
               <div>
-                <div style={{ ...S.sec, marginBottom: 2 }}>On the schedule</div>
-                <div style={{ fontWeight: 800, fontSize: 16 }}>{R.st === "red" && todayPlan.startsWith("Gym") ? todayPlan + " → swap for Home B breathing + walk" : todayPlan}</div>
+                <div style={{ ...S.sec, marginBottom: 2 }}>Today's lift</div>
+                <div style={{ fontWeight: 800, fontSize: 16 }}>{todayDay ? todayDay.name + (done[date + "::" + todayDay.key] ? " ✓" : "") : "Rest day — rehab + 30 min walk"}</div>
               </div>
-              {todayPlan.startsWith("Gym") && R.st !== "red" && <button onClick={() => { setGymIdx(+todayPlan.slice(4, 5) - 1); setView("gym"); }} style={S.btn}>Go</button>}
-              {todayPlan.startsWith("Home") && <button onClick={() => { setHomeIdx(todayPlan.startsWith("Home B") ? 1 : 0); setView("home"); }} style={S.btn}>Go</button>}
+              {todayDay && <button onClick={() => gotoLift(todayDay)} style={S.btn}>Go</button>}
             </div>
           )}
-          <div style={{ ...S.sec, marginTop: 6 }}>{prog.morning.name}</div>
-          <div style={{ ...S.small, marginTop: -6, marginBottom: 10 }}>{prog.morning.sub}</div>
-          {renderChecklist(prog.morning.name, mList, MKEY, "morning")}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 6 }}>
+            <div style={{ ...S.sec, marginBottom: 2 }}>{"Morning rehab · " + (wkC >= 5 ? "weeks 5–8" : "weeks 1–4")}</div>
+            <span style={{ fontFamily: MONO, fontSize: 11, color: streak ? C.gr : C.mt }}>{streak + " day streak"}</span>
+          </div>
+          <div style={{ ...S.small, marginBottom: 10 }}>{isLegDate(date) ? "Leg day: short version, ~10 min. The gym session covers the rest." : "~20 min \u00B7 yoga blocks, foam roller, mini bands \u00B7 same order every day"}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+            <span style={{ fontFamily: MONO, fontWeight: 800, fontSize: 13, color: rCount === rehabList.length ? C.gr : C.ac }}>{rCount + " / " + rehabList.length}</span>
+            <div style={{ flex: 1, height: 4, background: C.bd, borderRadius: 2, overflow: "hidden" }}><div style={{ width: (100 * rCount / rehabList.length) + "%", height: "100%", background: rCount === rehabList.length ? C.gr : C.ac }} /></div>
+          </div>
+          {rehabList.map((ex) => <RehabItem key={ex.id} ex={ex} done={!!rDone[ex.id]} onToggle={() => toggleRehab(ex.id)} open={openK["r" + date + ex.id]} onOpen={() => toggleOpen("r" + date + ex.id)} />)}
+          {rCount === rehabList.length && <div style={{ textAlign: "center", padding: 12, color: C.gr, fontWeight: 800 }}>Rehab done. That's the part most people skip.</div>}
           <div style={{ ...S.card, marginTop: 14, borderColor: C.rd + "66" }}>
             <div style={{ ...S.sec, color: C.rd }}>Red lines = ER now</div>
-            {prog.redFlags.map((f) => <div key={f} style={{ fontSize: 12.5, color: C.tx, marginBottom: 4 }}>{"• " + f}</div>)}
+            {RED_FLAGS.map((f) => <div key={f} style={{ fontSize: 12.5, marginBottom: 4 }}>{"• " + f}</div>)}
           </div>
         </div>}
 
-        {/* GYM */}
-        {view === "gym" && renderGym()}
-
-        {/* HOME */}
-        {view === "home" && <div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 12 }}>
-            {homeNames.map((h, i) => {
-              const on = i === homeIdx, k = date + "::" + h;
-              return <button key={h} onClick={() => setHomeIdx(i)} style={{ padding: "10px 6px", borderRadius: 8, border: "1px solid " + (on ? C.ac : C.bd), background: on ? C.aD : C.cd, color: on ? C.ac : done[k] ? C.gr : C.mt, fontWeight: 800, fontSize: 12.5 }}>{h.split(" — ")[0] + (done[k] ? " ✓" : "") }<div style={{ fontWeight: 600, fontSize: 11, marginTop: 2 }}>{h.split(" — ")[1]}</div></button>;
-            })}
-          </div>
-          <div style={{ fontSize: 19, fontWeight: 900 }}>{homeNames[homeIdx]}</div>
-          <div style={{ ...S.small, marginBottom: 12 }}>{prog.home[homeNames[homeIdx]].sub}</div>
-          {R.st === "er" ? <ERBanner /> : R.st === "red" && <div style={{ ...S.card, borderColor: C.rd, fontSize: 13 }}>Red day: only do the breathing items and anything that eases the leg. Skip the ladders.</div>}
-          {renderChecklist(homeNames[homeIdx], prog.home[homeNames[homeIdx]].ex, date + "::" + homeNames[homeIdx], "home")}
-        </div>}
+        {/* LIFT */}
+        {view === "lift" && renderLift()}
 
         {/* PROGRESS */}
         {view === "progress" && <div>
           <div style={S.card}>
-            <div style={S.sec}>Nerve trend</div>
-            <div style={{ ...S.small, marginBottom: 8 }}>Leg pain, back pain, and how far down the leg it reaches (0 none → 5 foot). You want the gold line drifting down over weeks. Day-to-day noise is normal.</div>
-            <LineChart labels={ciDates.map(fmtShort)} max={10} series={[
-              { c: C.rd, vals: ciDates.map((d) => checkins[d].pain) },
-              { c: C.bl, vals: ciDates.map((d) => checkins[d].back) },
-              { c: C.ac, vals: ciDates.map((d) => checkins[d].reach) },
-            ]} />
-            <Legend items={[{ c: C.rd, l: "Leg pain" }, { c: C.bl, l: "Back pain" }, { c: C.ac, l: "Reach" }]} />
+            <div style={S.sec}>Did you show up?</div>
+            <div style={{ display: "grid", gridTemplateColumns: "44px repeat(7, 1fr) 70px", gap: 4, alignItems: "center", fontFamily: MONO, fontSize: 10, color: C.mt }}>
+              <span />{["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i} style={{ textAlign: "center" }}>{d}</span>)}<span style={{ textAlign: "right" }}>AM · LIFT</span>
+              {WEEKS.map((x) => {
+                const st = weekStats(x.wk);
+                return (
+                  <React.Fragment key={x.wk}>
+                    <span style={{ color: x.wk === wk ? C.ac : C.mt }}>{"WK" + x.wk}</span>
+                    {Array.from({ length: 7 }).map((_, i) => {
+                      const d = addDays(settings.startDate, (x.wk - 1) * 7 + i);
+                      const rd = rehab[d] || {}; const am = rehabOk(rd, d);
+                      const lift = DAYS.some((dy) => done[d + "::" + dy.key]);
+                      const sched = !!dayForDate(d);
+                      const future = d > today();
+                      return <div key={i} title={d} style={{ height: 22, borderRadius: 5, background: am ? "rgba(94,201,142,0.35)" : future ? "transparent" : C.ip, border: "2px solid " + (lift ? C.ac : sched && !future ? C.rd + "55" : C.bd) }} />;
+                    })}
+                    <span style={{ textAlign: "right", color: C.tx }}>{st.am + "/7 · " + st.lift + "/5"}</span>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+            <div style={{ ...S.small, marginTop: 8 }}>Green fill = morning rehab done. Gold border = lifted. Faint red border = a scheduled lift day that got missed.</div>
           </div>
           <div style={S.card}>
-            <div style={S.sec}>Calf raise — left vs right</div>
-            <div style={{ ...S.small, marginBottom: 8 }}>From the Gym 1 nerve check. A widening gap with left falling = call the spine group.</div>
-            <LineChart labels={calfPts.map((p) => fmtShort(p.d))} series={[{ c: C.ac, vals: calfPts.map((p) => p.l) }, { c: C.mt, vals: calfPts.map((p) => p.r) }]} />
-            <Legend items={[{ c: C.ac, l: "Left" }, { c: C.mt, l: "Right" }]} />
+            <div style={S.sec}>Bodyweight</div>
+            <LineChart labels={bwDates.map(fmtShort)} series={[{ c: C.ac, vals: bwDates.map((d) => +checkins[d].bw) }]} min={bwDates.length ? Math.floor(Math.min(...bwDates.map((d) => +checkins[d].bw)) - 3) : 0} />
+            {waistDates.length > 0 && <div style={{ ...S.small, marginTop: 8 }}>{"Waist: " + waistDates.map((d) => fmtShort(d) + " " + checkins[d].waist + "\"").join("  ·  ")}</div>}
+            <div style={{ ...S.small, marginTop: 6 }}>Weight trending up with waist flat = muscle. Both up fast = too much food.</div>
           </div>
           <div style={S.card}>
             <div style={S.sec}>Lift progress</div>
             <select value={chartEx} onChange={(e) => setChartEx(e.target.value)} style={{ ...S.inp, textAlign: "left", fontFamily: "Outfit, sans-serif", marginBottom: 10 }}>
-              {wrIds.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+              {liftOpts.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
             </select>
-            <LineChart labels={liftPts.map((p) => fmtShort(p.d))} min={Math.max(0, Math.floor(Math.min(...liftPts.map((p) => p.e), 999) * 0.85))} series={[{ c: C.ac, vals: liftPts.map((p) => p.e) }]} />
+            <LineChart labels={liftPts.map((p) => fmtShort(p.d))} min={liftPts.length ? Math.floor(Math.min(...liftPts.map((p) => p.e)) * 0.85) : 0} series={[{ c: C.ac, vals: liftPts.map((p) => p.e) }]} />
             <Legend items={[{ c: C.ac, l: "Estimated 1-rep max from best set" }]} />
             {liftPts.slice(-5).reverse().map((p) => <div key={p.d} style={{ display: "flex", justifyContent: "space-between", fontFamily: MONO, fontSize: 12, color: C.mt, marginTop: 6 }}><span>{fmtD(p.d)}</span><span style={{ color: C.tx }}>{p.w + " x " + p.r}</span></div>)}
           </div>
           <div style={S.card}>
-            <div style={S.sec}>Weeks</div>
-            {weekKeys.length === 0 && <div style={S.small}>Nothing logged yet.</div>}
-            {weekKeys.map((w) => {
-              const x = weekly[w], avg = x.pain.length ? (x.pain.reduce((a, b) => a + b, 0) / x.pain.length).toFixed(1) : "-";
-              return (
-                <div key={w} style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1fr 1fr", gap: 4, padding: "8px 0", borderTop: "1px solid " + C.bd, fontFamily: MONO, fontSize: 12, alignItems: "center" }}>
-                  <span style={{ color: C.tx }}>{"Wk " + fmtShort(w)}</span>
-                  <span style={{ color: C.ac }}>{x.gym + " gym"}{x.dur.length ? <div style={{ fontSize: 10, color: C.mt }}>{"avg " + fmtMin(x.dur.reduce((a, b) => a + b, 0) / x.dur.length)}</div> : null}</span>
-                  <span style={{ color: C.bl }}>{x.home + " home"}</span>
-                  <span style={{ color: C.gr }}>{x.morning + " AM"}</span>
-                  <span style={{ color: painColor(+avg || 0) }}>{"leg " + avg}</span>
-                </div>
-              );
-            })}
+            <div style={S.sec}>Nerve trend</div>
+            <LineChart labels={ciDates.map(fmtShort)} max={10} min={0} series={[
+              { c: C.rd, vals: ciDates.map((d) => checkins[d].pain) },
+              { c: C.bl, vals: ciDates.map((d) => checkins[d].back) },
+              { c: C.ac, vals: ciDates.map((d) => checkins[d].reach) },
+            ]} />
+            <Legend items={[{ c: C.rd, l: "Leg pain" }, { c: C.bl, l: "Back pain" }, { c: C.ac, l: "Reach (0 none → 5 foot)" }]} />
+          </div>
+          <div style={S.card}>
+            <div style={S.sec}>Calf raise — left vs right</div>
+            <LineChart labels={calfPts.map((p) => fmtShort(p.d))} series={[{ c: C.ac, vals: calfPts.map((p) => p.l) }, { c: C.mt, vals: calfPts.map((p) => p.r) }]} />
+            <Legend items={[{ c: C.ac, l: "Left" }, { c: C.mt, l: "Right" }]} />
+            <div style={{ ...S.small, marginTop: 6 }}>Logged on Wednesday leg day. Left falling away from right = call the spine group.</div>
           </div>
           <div style={S.card}>
             <div style={S.sec}>History</div>
-            {Object.keys(done).filter((k) => done[k].kind !== "morning").sort().reverse().slice(0, 20).map((k) => {
-              const [d2, n2] = k.split("::"), nd = nextday[k];
+            {Object.keys(done).length === 0 && <div style={S.small}>Nothing logged yet.</div>}
+            {Object.keys(done).sort().reverse().slice(0, 25).map((k) => {
+              const [d2, dk] = k.split("::"), dy = DAYS.find((x) => x.key === dk), nd = nextday[k];
               const ndc = nd === "better" ? C.gr : nd === "same" ? C.ac : nd === "worse" ? C.rd : C.mt;
               return (
-                <div key={k} onClick={() => { setDate(d2); if (n2.startsWith("Gym")) { setGymIdx(gymNames.indexOf(n2)); setView("gym"); } else { setHomeIdx(homeNames.indexOf(n2)); setView("home"); } }} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderTop: "1px solid " + C.bd, cursor: "pointer" }}>
-                  <div><div style={{ fontWeight: 700, fontSize: 13 }}>{n2}</div><div style={{ fontSize: 11, color: C.mt, fontFamily: MONO }}>{fmtD(d2) + " · " + done[k].n + (done[k].n === 1 ? " item" : " items") + (done[k].flags ? " · " + done[k].flags + " flagged" : "") + (done[k].dur ? " · " + fmtMin(done[k].dur) : "")}</div></div>
-                  <span style={S.pill(ndc)}>{nd ? nd.toUpperCase() : "NO NEXT-DAY"}</span>
+                <div key={k} onClick={() => { setDate(d2); if (dy) gotoLift(dy); }} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 0", borderTop: "1px solid " + C.bd, cursor: "pointer" }}>
+                  <div><div style={{ fontWeight: 700, fontSize: 13 }}>{dy ? dy.name : dk}</div><div style={{ fontSize: 11, color: C.mt, fontFamily: MONO }}>{fmtD(d2) + " · " + done[k].n + (done[k].n === 1 ? " exercise" : " exercises") + (done[k].flags ? " · " + done[k].flags + " flagged" : "") + (done[k].dur ? " · " + fmtMin(done[k].dur) : "")}</div></div>
+                  {done[k].leg && <span style={S.pill(ndc)}>{nd ? nd.toUpperCase() : "NO NEXT-DAY"}</span>}
                 </div>
               );
             })}
@@ -1214,56 +1091,40 @@ function App() {
         {view === "plan" && <div>
           <div style={S.card}>
             <div style={S.sec}>The week</div>
-            {prog.week.map(([d, s]) => <div key={d} style={{ display: "flex", gap: 12, padding: "6px 0", borderTop: "1px solid " + C.bd, fontSize: 13.5 }}><span style={{ fontFamily: MONO, color: C.mt, width: 34 }}>{d}</span><span style={{ fontWeight: 700, color: s.startsWith("Gym") ? C.ac : C.bl }}>{s}</span></div>)}
-            <div style={{ ...S.small, marginTop: 8 }}>{prog.weekNote}</div>
+            {SCHEDULE.map(([d, s]) => <div key={d} style={{ display: "flex", gap: 12, padding: "7px 0", borderTop: "1px solid " + C.bd, fontSize: 13.5 }}><span style={{ fontFamily: MONO, color: C.mt, width: 34 }}>{d}</span><span style={{ fontWeight: 700, color: s.startsWith("Rest") ? C.bl : C.ac }}>{s}</span></div>)}
+            <div style={{ ...S.small, marginTop: 8 }}>Morning rehab every single day, including lift days and rest days.</div>
           </div>
           <div style={S.card}>
-            <div style={S.sec}>Phases</div>
-            {prog.phases.map((p, i) => {
-              const on = p === phase;
-              return <div key={p.name} style={{ padding: "8px 10px", borderRadius: 8, marginBottom: 6, border: "1px solid " + (on ? C.ac : C.bd), background: on ? C.aD : "transparent" }}>
-                <div style={{ fontWeight: 800, color: on ? C.ac : C.tx }}>{p.name + " · " + (i === 0 ? "weeks 1-2" : i === 1 ? "weeks 3-6" : "week 7+")}</div>
-                <div style={{ fontSize: 12, color: C.tx, fontFamily: MONO, marginTop: 2 }}>{p.rir}</div>
-                <div style={S.small}>{p.note}</div>
+            <div style={S.sec}>The 8 weeks</div>
+            {WEEKS.map((x) => {
+              const on = x.wk === wk;
+              return <div key={x.wk} style={{ padding: "8px 10px", borderRadius: 8, marginBottom: 6, border: "1px solid " + (on ? C.ac : C.bd), background: on ? C.aD : "transparent" }}>
+                <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ fontWeight: 800, color: on ? C.ac : C.tx }}>{"Week " + x.wk + " · " + x.name}</span><span style={{ fontFamily: MONO, fontSize: 11, color: C.mt }}>{fmtShort(addDays(settings.startDate, (x.wk - 1) * 7))}</span></div>
+                <div style={{ fontSize: 12, fontFamily: MONO, color: C.ac, marginTop: 2 }}>{x.rir}</div>
+                {on && <div style={{ ...S.small, marginTop: 2 }}>{x.note}</div>}
               </div>;
             })}
           </div>
           <div style={S.card}>
-            <div style={S.sec}>Ladders — where you are</div>
-            {allLists(prog).flat().filter((e) => e.lv).filter((e, i, a) => a.findIndex((x) => x.id === e.id) === i).map((raw) => {
-              const cur = levels[raw.id] || 0;
-              return <div key={raw.id} style={{ padding: "8px 0", borderTop: "1px solid " + C.bd }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span style={{ fontWeight: 700, fontSize: 13 }}>{raw.n}</span><span style={S.pill(C.bl)}>{"L" + (cur + 1) + "/" + raw.lv.length}</span></div>
-                <div style={{ display: "flex", gap: 3, marginTop: 6 }}>{raw.lv.map((l, i) => <div key={i} style={{ flex: 1, height: 5, borderRadius: 3, background: i <= cur ? C.ac : l.clr ? C.rd + "55" : C.bd }} />)}</div>
-                <div style={{ fontSize: 11.5, color: C.mt, marginTop: 4 }}>{raw.lv[cur].n}</div>
-              </div>;
-            })}
+            <div style={S.sec}>Rules</div>
+            {RULES.map((p, i) => <div key={i} style={{ fontSize: 13, lineHeight: 1.55, padding: "6px 0", borderTop: i ? "1px solid " + C.bd : "none" }}>{p}</div>)}
           </div>
           <div style={S.card}>
-            <div style={S.sec}>Principles</div>
-            {prog.principles.map((p, i) => <div key={i} style={{ fontSize: 13, lineHeight: 1.55, padding: "6px 0", borderTop: i ? "1px solid " + C.bd : "none" }}>{p}</div>)}
-          </div>
-          <div style={S.card}>
-            <div style={S.sec}>Earn-back list</div>
-            <div style={{ ...S.small, marginBottom: 6 }}>Not banned forever. Each one has a price.</div>
-            {prog.earnBack.map((e) => <div key={e.n} style={{ padding: "8px 0", borderTop: "1px solid " + C.bd }}><div style={{ fontWeight: 700, fontSize: 13 }}>{e.n}</div><div style={{ fontSize: 12, color: C.bl, marginTop: 2 }}>{e.how}</div></div>)}
+            <div style={S.sec}>Still off the list</div>
+            {EARN_BACK.map((e) => <div key={e.n} style={{ padding: "8px 0", borderTop: "1px solid " + C.bd }}><div style={{ fontWeight: 700, fontSize: 13 }}>{e.n}</div><div style={{ fontSize: 12, color: C.bl, marginTop: 2 }}>{e.how}</div></div>)}
           </div>
         </div>}
 
-        {/* SETTINGS */}
+        {/* SET */}
         {view === "set" && <div>
           <div style={S.card}>
-            <div style={S.sec}>Dates</div>
-            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>Last injection</div>
-            <input type="date" value={settings.injDate || ""} onChange={(e) => setSettings((p) => ({ ...p, injDate: e.target.value }))} style={{ ...S.inp, marginBottom: 4 }} />
-            <div style={{ ...S.small, marginBottom: 12 }}>Locks level-ups for 7 days after. Update it if you get another shot.</div>
-            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>Program start</div>
-            <input type="date" value={settings.startDate || ""} onChange={(e) => setSettings((p) => ({ ...p, startDate: e.target.value }))} style={S.inp} />
-            <div style={S.small}>Drives the phase (Re-entry → Build → Grow).</div>
+            <div style={S.sec}>Program start</div>
+            <input type="date" value={settings.startDate} onChange={(e) => setSettings((p) => ({ ...p, startDate: e.target.value }))} style={S.inp} />
+            <div style={{ ...S.small, marginTop: 6 }}>Week 1 begins on this date. Drives the week number, sets, and rehab version.</div>
           </div>
           <div style={S.card}>
             <div style={S.sec}>Backup</div>
-            <div style={{ ...S.small, marginBottom: 8 }}>Your data lives only in this browser. Back it up weekly — clearing Safari data wipes it.</div>
+            <div style={{ ...S.small, marginBottom: 8 }}>Data lives only on this phone. Back up every Sunday. Bring the file to Claude at week 4 and week 8.</div>
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={expo} style={{ ...S.btn, flex: 1 }}>Copy backup</button>
               <button onClick={download} style={{ ...S.btn, flex: 1 }}>Download</button>
@@ -1273,15 +1134,14 @@ function App() {
           </div>
           <div style={S.card}>
             <div style={S.sec}>Reset</div>
-            <button onClick={() => { if (confirm("Reset all ladders to L1?")) { setLevels({}); flash("Ladders reset"); } }} style={{ ...S.ghost, width: "100%", marginBottom: 8 }}>Reset ladders to L1</button>
-            <button onClick={() => { if (confirm("Wipe ALL v2 data (logs, check-ins, levels)? Export first.")) { setLogs({}); setDone({}); setNextday({}); setCheckins({}); setLevels({}); flash("Wiped"); } }} style={{ ...S.ghost, width: "100%", color: C.rd, borderColor: C.rd }}>Wipe all data</button>
-            <div style={{ ...S.small, marginTop: 8 }}>{"Program rev " + prog.rev + ". Your old v11 data is untouched in its own database."}</div>
+            <button onClick={() => { if (confirm("Clear all swaps back to the main exercises?")) { setSwaps({}); flash("Swaps cleared"); } }} style={{ ...S.ghost, width: "100%", marginBottom: 8 }}>Clear swaps</button>
+            <button onClick={() => { if (confirm("Wipe ALL v3 data? Export first.")) { setLogs({}); setDone({}); setNextday({}); setCheckins({}); setRehab({}); setSwaps({}); saveWt({}); flash("Wiped"); } }} style={{ ...S.ghost, width: "100%", color: C.rd, borderColor: C.rd }}>Wipe all data</button>
+            <div style={{ ...S.small, marginTop: 8 }}>{"Rev " + REV + ". Your v2 data is untouched in its own database."}</div>
           </div>
         </div>}
       </div>
 
-      {/* REST TIMER */}
-      {view === "gym" && (
+      {view === "lift" && (
         <div style={{ position: "fixed", right: 14, bottom: "calc(18px + env(safe-area-inset-bottom,0px))", zIndex: 20, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
           {tOpen && <div style={{ display: "flex", gap: 6, background: C.cd2, border: "1px solid " + C.bd, borderRadius: 10, padding: 6 }}>
             {[60, 90, 120, 180].map((s) => <button key={s} onClick={() => { setTEnd(Date.now() + s * 1000); setNow(Date.now()); setTOpen(false); }} style={{ ...S.ghost, color: C.tx, fontFamily: MONO, padding: "8px 9px" }}>{fmtT(s)}</button>)}
@@ -1295,8 +1155,6 @@ function App() {
     </div>
   );
 }
-
-const toastS = { position: "fixed", top: "calc(14px + env(safe-area-inset-top,0px))", left: "50%", transform: "translateX(-50%)", background: C.ac, color: "#111", padding: "9px 18px", borderRadius: 8, fontWeight: 800, fontSize: 13, zIndex: 50, boxShadow: "0 6px 20px rgba(0,0,0,.4)", whiteSpace: "nowrap" };
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App />);
 
